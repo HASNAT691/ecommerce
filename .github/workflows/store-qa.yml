@@ -1,0 +1,26 @@
+name: Store review
+on:
+  push:
+    branches: [codex/al-rehan-storefront]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm test
+      - name: Responsive storefront and admin
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser" --no-audit --ignore-scripts playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node test/responsive.js
+      - name: Stock and checkout transactions on an isolated replica set
+        if: success() || failure()
+        run: docker compose --profile qa run --rm --build qa

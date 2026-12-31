@@ -1,7 +1,7 @@
 name: Store review
 on:
   push:
-    branches: [codex/al-rehan-storefront, codex/al-rehan-final-improvements, codex/al-rehan-footwear, main]
+    branches: [codex/al-rehan-storefront, codex/al-rehan-final-improvements, codex/al-rehan-footwear, codex/al-rehan-favicon, main]
 permissions:
   contents: read
 jobs:
@@ -46,7 +46,13 @@ jobs:
               await pause(15000);
               try {
                 const home = await get('/');
-                if (!home.includes('/css/heritage.css') || !home.includes('/images/footwear.jpg')) continue;
+                if (!home.includes('/css/heritage.css') || !home.includes('/images/footwear.jpg') || !home.includes('/images/favicon.png?v=al-rehan-r')) continue;
+                const favicon = await fetch(origin + '/images/favicon.png?v=al-rehan-r', {signal:AbortSignal.timeout(20000)});
+                assert.equal(favicon.status,200);
+                assert.equal(favicon.headers.get('content-type'),'image/png');
+                const icon = Buffer.from(await favicon.arrayBuffer());
+                assert.equal(icon.readUInt32BE(16),64);
+                assert.equal(icon.readUInt32BE(20),64);
                 if (!(await get('/css/heritage.css')).includes('.checkout-success')) continue;
                 assert.ok((await get('/js/checkout.js')).includes('placeOrderBtn'));
                 const checkout = await fetch(origin + '/checkout', {redirect:'manual',signal:AbortSignal.timeout(20000)});

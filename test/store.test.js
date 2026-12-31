@@ -106,10 +106,17 @@ test("public pages, session tokens, assets and useful error responses", async ()
     checkPage(page);
     assert.match(page.cookie, /^connect\.sid=/);
     assert.match(page.text, /name="csrf-token" content="[a-f0-9]{64}"/);
+    assert.match(page.text, /rel="icon" href="\/images\/favicon\.png\?v=al-rehan-r" type="image\/png" sizes="64x64"/);
   }
   for (const url of ["/css/style.css", "/images/no-product.svg", "/js/al-rehan.js", "/images/favicon.png"]) {
     assert.equal((await request(url)).status, 200, url);
   }
+  const favicon = await request("/images/favicon.png?v=al-rehan-r");
+  assert.equal(favicon.status, 200);
+  assert.equal(favicon.headers.get("content-type"), "image/png");
+  assert.equal(favicon.buffer.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  assert.equal(favicon.buffer.readUInt32BE(16), 64);
+  assert.equal(favicon.buffer.readUInt32BE(20), 64);
   assert.equal((await request("/product/unknown")).status, 404);
   assert.equal((await request("/missing")).status, 404);
   assert.equal((await request("/healthz")).status, 503);

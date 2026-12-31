@@ -82,6 +82,14 @@ function createApp({ production, secret, store }) {
   }));
   app.use((req, res, next) => {
     res.set("Cache-Control", "private, no-store");
+    res.locals.currentPath = req.path;
+    res.locals.pageLabel = ({
+      "/secondpage": req.query.search ? "Search" : (typeof req.query.category === "string" && req.query.category) || "Collections",
+      "/user/login": "Sign in", "/user/register": "Create account", "/profile": "My account",
+      "/cart": "Shopping bag", "/checkout": "Checkout", "/wishlist": "Wishlist", "/track-order": "Track order",
+      "/about-us": "Our story", "/privacy-policy": "Privacy", "/terms-conditions": "Terms",
+      "/shipping-policy": "Shipping", "/return-policy": "Returns"
+    })[req.path];
     res.locals.cartCount = req.session.cart?.items?.reduce((n, item) => n + item.quantity, 0) || 0;
     next();
   });

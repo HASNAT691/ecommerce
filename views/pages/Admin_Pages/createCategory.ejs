@@ -1,47 +1,8 @@
-
-  <style>
-    body {
-      background: linear-gradient(135deg, #f6f8f9 0%, #e5ebee 100%);
-      font-family: 'Inter', sans-serif;
-    }
-
-    .btn-gradient {
-      background: linear-gradient(to right, #4A90E2, #6BDFFF);
-      color: white;
-      border: none;
-    }
-
-    .btn-gradient:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 6px 12px rgba(74, 144, 226, 0.2);
-    }
-
-    .btn-gradient:active {
-      transform: translateY(0);
-      box-shadow: 0 4px 6px rgba(74, 144, 226, 0.15);
-    }
-    .form-control-underline {
-        border: none;
-        border-bottom: 2px solid #ccc;
-        border-radius: 0;
-        box-shadow: none;
-        padding: 15 0 15 15;
-    }
-
-    .form-control-underline:focus {
-        border-bottom-color: #4A90E2;
-        box-shadow: none;
-    }
-
-
-  </style>
-
-
-  <div class="container-fluid px-4 py-5">
+  <div class="studio-form">
     <div class="row justify-content-center">
       <div class="col-lg-12 col-md-10">
         <!-- Removed card & shadow -->
-        <h2 class="mb-4 fw-semibold text-start">Create Category</h2>
+        
 
         <form id="categoryForm" method="POST" action="#" novalidate class="needs-validation">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">

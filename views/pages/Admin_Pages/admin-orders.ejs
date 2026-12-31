@@ -1,105 +1,10 @@
-<style>
-    body {
-        font-family: 'Inter', sans-serif;
-        background-color: #f8f9fa;
-    }
-
-    .admin-card {
-        border-radius: 0.75rem;
-        box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, .05);
-        background-color: #fff;
-        margin-bottom: 1.5rem;
-    }
-
-    .table-responsive {
-        margin-top: 1.5rem;
-    }
-
-    .order-status-badge {
-        padding: .4em .6em;
-        border-radius: .375rem;
-        font-size: .8em;
-        font-weight: 600;
-    }
-
-    .status-Pending {
-        background-color: #ffc107;
-        color: #343a40;
-    }
-
-    /* Warning yellow */
-    .status-Confirmed {
-        background-color: #0d6efd;
-        color: #fff;
-    }
-
-    /*
-            Primary blue */
-    .status-Shipped {
-        background-color: #17a2b8;
-        color: #fff;
-    }
-
-    /* Info cyan */
-    .status-Delivered {
-        background-color: #28a745;
-        color: #fff;
-    }
-
-    /* Success green */
-    .status-Cancelled {
-        background-color: #dc3545;
-        color: #fff;
-    }
-
-    /* Danger red */
-    .pagination .page-link {
-        border-radius: .375rem;
-        margin: 0 .25rem;
-        border: 1px solid #dee2e6;
-        color: #007bff;
-    }
-
-    .pagination .page-item.active .page-link {
-        background-color: #007bff;
-        border-color: #007bff;
-        color: #fff;
-    }
-
-    .alert-message-container {
-        position: fixed;
-        bottom: 20px;
-        right: 20px;
-        z-index: 1050;
-    }
-
-    .alert-message {
-        background-color: #28a745;
-        /* Default for
-            success */
-        color: white;
-        padding: 15px 20px;
-        border-radius: 8px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-        display: none;
-        opacity: 0;
-        transition: opacity 0.5s ease-in-out;
-    }
-
-    .alert-message.show {
-        display: block;
-        opacity: 1;
-    }
-</style>
-
-<body>
     <div class="container-fluid py-4">
-        <h1 class="mb-4 text-center">Order Management</h1>
+        
 
         <div class="admin-card p-4">
             <h4 class="mb-3">All Orders</h4>
             <div class="table-responsive">
-                <table class="table table-striped table-hover">
+                <table class="table studio-list table-striped table-hover">
                     <thead>
                         <tr>
                             <th>Order ID</th>
@@ -117,30 +22,30 @@
                         <% if (orders && orders.length> 0) { %>
                             <% orders.forEach(order=> { %>
                                 <tr data-order-id="<%= order._id %>">
-                                    <td>#<%= order.readableOrderId %>
+                                    <td data-label="Order ID">#<%= order.readableOrderId %>
                                         <% for (const item of order.items) { %>
                                           <small class="d-block"><%= item.title %> <%= item.size || '' %> × <%= item.quantity %></small>
                                         <% } %>
                                     </td>
-                                    <td>
+                                    <td data-label="Customer">
                                         <%= order.shippingAddress.name %>
                                     </td>
-                                    <td>PKR <%= order.total.toFixed(2) %>
+                                    <td data-label="Total">PKR <%= order.total.toFixed(2) %>
                                     </td>
-                                    <td><span class="order-status-badge status-<%= order.status %>">
+                                    <td data-label="Status"><span class="order-status-badge status-<%= order.status %>">
                                             <%= order.status %>
                                         </span></td>
-                                    <td>
+                                    <td data-label="Payment">
                                         <%= order.paymentMethod %>
                                     </td>
-                                    <td>
+                                    <td data-label="Delivery">
                                         <%= order.deliveryMethod %>
                                     </td>
-                                    <td>
+                                    <td data-label="Order Date">
                                         <%= new Date(order.orderDate).toLocaleDateString('en-PK', { year: 'numeric' ,
                                             month: 'short' , day: 'numeric' }) %>
                                     </td>
-                                    <td>
+                                    <td data-label="Screenshot">
                                         <% if (order.paymentMethod==='EasyPaisa' && order.paymentScreenshot) { %>
                                             <a href="#" class="view-screenshot-link"
                                                 data-screenshot-path="/admin/orders/<%= order._id %>/receipt">View</a>
@@ -148,8 +53,8 @@
                                                 N/A
                                                 <% } %>
                                     </td>
-                                    <td>
-                                        <select class="form-select form-select-sm status-dropdown"
+                                    <td data-label="Actions">
+                                        <select aria-label="Status of order <%= order.readableOrderId %>" class="form-select form-select-sm status-dropdown"
                                             data-order-id="<%= order._id %>"
                                             data-payment-method="<%= order.paymentMethod %>"
                                             data-screenshot-uploaded="<%= (order.paymentScreenshot ? 'true' : 'false') %>">
@@ -307,4 +212,3 @@
             });
         });
     </script>
-</body>

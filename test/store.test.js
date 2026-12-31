@@ -235,9 +235,14 @@ test("EasyPaisa requires a valid screenshot and stays pending for administrator 
   const receipt = await staff(url + "/receipt");
   assert.equal(receipt.status, 200);
   assert.ok(receipt.buffer.equals(bytes));
-  for (const page of ["/admin/dashboard", "/admin/categories/edit/" + category._id, "/admin/products",
+  for (const page of ["/admin/dashboard", "/admin/categories", "/admin/categories/create",
+    "/admin/analytics", "/admin/customers", "/admin/categories/edit/" + category._id, "/admin/products",
     "/admin/orders", "/admin/customers/" + user._id + "/orders", "/admin/products/create", "/admin/products/edit/" + productId]) {
-    checkPage(await staff(page));
+    const screen = await staff(page);
+    checkPage(screen);
+    assert.match(screen.text, /id="adminMenu"/);
+    assert.match(screen.text, /href="\/css\/adminSB.css"/);
+    assert.equal((screen.text.match(/<h1\b/g) || []).length, 1, page);
   }
   assert.equal((await staff(url + "/update-status", { status: "Shipped" })).status, 409);
   const before = product.inStock;
@@ -318,4 +323,27 @@ test("storefront artwork and navigation are present and category links return ca
   const about = await request("/about-us");
   assert.match(about.text, /PKR 190/);
   assert.doesNotMatch(about.text, /PKR 200/);
+});
+
+test("interior pages use the shared responsive layout and one page heading", async () => {
+  const request = client();
+  for (const path of ["/secondpage?category=Stitched", "/secondpage?search=lawn", "/admin/login",
+    "/track-order", "/user/login", "/user/register", "/privacy-policy", "/terms-conditions", "/shipping-policy",
+    "/return-policy", "/about-us", "/product/" + productId]) {
+    const page = await request(path);
+    checkPage(page);
+    assert.ok(page.text.includes('href="/css/heritage.css"'), path);
+    assert.ok(page.text.includes('name="viewport"'), path);
+    assert.equal((page.text.match(/<h1\b/g) || []).length, 1, path);
+  }
+  const signedIn = await customer();
+  await prepare(signedIn);
+  for (const path of ["/cart", "/checkout", "/wishlist", "/profile"]) {
+    const page = await signedIn(path);
+    checkPage(page);
+    assert.equal((page.text.match(/<h1\b/g) || []).length, 1, path);
+  }
+  const style = await request("/css/heritage.css");
+  assert.equal(style.status, 200);
+  assert.match(style.text, /@media/);
 });

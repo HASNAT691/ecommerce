@@ -1,79 +1,4 @@
-<style>
-    body {
-        font-family: 'Inter', sans-serif;
-        background-color: #fcf9f2;
-    }
-
-    .product-card-detail {
-        background-color: #fff;
-        border-radius: 1rem;
-        box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, .05);
-        padding: 2rem;
-    }
-
-    .product-image-carousel .carousel-item img {
-        width: 100%;
-        height: 500px;
-        object-fit: cover;
-        border-radius: 0.75rem;
-    }
-
-    .product-image-carousel .carousel-indicators button {
-        background-color: #123d34;
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        margin: 0 5px;
-    }
-
-    .product-detail-price {
-        font-size: 2.25rem;
-        font-weight: 700;
-        color: #343a40;
-    }
-
-    .product-stock {
-        font-weight: 500;
-        margin-bottom: 1.5rem;
-    }
-
-    .size-button {
-        border: 1px solid #dee2e6;
-        border-radius: 0.5rem;
-        padding: 0.5rem 1rem;
-        margin-right: 0.5rem;
-        margin-bottom: 0.5rem;
-        cursor: pointer;
-        transition: all 0.2s ease-in-out;
-        background-color: #fff;
-        color: #495057;
-    }
-
-    .size-button:hover,
-    .size-button.selected {
-        background-color: #111;
-        color: #fff;
-        border-color: #111;
-    }
-
-    .btn-add-to-cart {
-        font-size: 1.1rem;
-        padding: 0.75rem 1.5rem;
-        border-radius: 0.5rem;
-    }
-
-    .product-card {
-        transition: transform 0.2s;
-        border: none;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.05);
-    }
-
-    .product-card:hover {
-        transform: translateY(-5px);
-    }
-</style>
-
-<div class="container my-5 ar-detail" data-catalog>
+<div class="ar-shell ar-space ar-detail">
     <nav class="ar-crumb" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/secondpage">Shop</a> / <%= product.title %></nav>
     <div class="product-card-detail">
         <div class="row g-5">
@@ -117,7 +42,8 @@
             </div>
 
             <div class="col-md-5">
-                <h1 class="mb-3">
+                <div class="ar-kicker"><%- include('../../partials/ornament') %>Al-Rehan Garments</div>
+      <h1 class="mb-3">
                     <%= product.title %>
                 </h1>
                 <p class="product-detail-price">PKR <%= product.price.toLocaleString() %>
@@ -165,39 +91,12 @@
         </div>
     </div>
 
-    <!-- Similar Products Section -->
-    <div class="similar-products-section mt-5 py-4">
-        <h3 class="mb-4 text-center">Similar Products You Might Like</h3>
-        <% if (similarProducts && similarProducts.length > 0) { %>
-            <div class="row row-cols-2 row-cols-md-4 g-4">
-                <% similarProducts.forEach(similarProduct=> { %>
-                    <div class="col">
-                        <div class="card h-100 product-card">
-                            <% if (similarProduct.images && similarProduct.images.length > 0) { %>
-                                <img src="<%= imageUrl(similarProduct.images[0]) %>" class="card-img-top"
-                                    alt="<%= similarProduct.title %>" style="height: 250px; object-fit: cover;"
->
-                            <% } else { %>
-                                <img src="/images/no-product.svg"
-                                    class="card-img-top" alt="No Image Available" style="height: 250px; object-fit: cover;">
-                            <% } %>
-                            <div class="card-body text-center">
-                                <h5 class="card-title text-truncate" style="font-size: 1rem;">
-                                    <%= similarProduct.title %>
-                                </h5>
-                                <p class="card-text text-muted">PKR <%= similarProduct.price.toLocaleString() %>
-                                </p>
-                                <a href="/product/<%= similarProduct._id %>"
-                                    class="btn btn-sm btn-dark text-uppercase">View Details</a>
-                            </div>
-                        </div>
-                    </div>
-                <% }); %>
-            </div>
-        <% } else { %>
-            <p class="text-center text-muted">No similar products found.</p>
-        <% } %>
-    </div>
+  <% if (similarProducts?.length) { %>
+    <section class="ar-section">
+      <h2 class="ar-title"><%- include('../../partials/ornament') %>You may also like<%- include('../../partials/ornament') %></h2>
+      <%- include('../../partials/products', {products:similarProducts}) %>
+    </section>
+  <% } %>
 </div>
 
 <!-- Custom Alert Message Container -->

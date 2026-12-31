@@ -1,48 +1,5 @@
-<style>
-  body {
-    background: linear-gradient(135deg, #f6f8f9 0%, #e5ebee 100%);
-  }
-
-  .form-control-underline {
-    border: none;
-    border-bottom: 2px solid #ced4da;
-    border-radius: 0;
-  }
-
-  .form-control-underline:focus {
-    border-bottom-color: #4a90e2;
-    box-shadow: none;
-  }
-
-  .btn-gradient {
-    background: linear-gradient(to right, #4a90e2, #6bdfff);
-    color: #fff;
-    border: none;
-  }
-
-  .btn-gradient:hover {
-    background: linear-gradient(to right, #357abd, #5ac8fa);
-  }
-
-  .drop-zone {
-    border: 2px dashed #4a90e2;
-    border-radius: 10px;
-    padding: 40px;
-    text-align: center;
-    color: #6c757d;
-    cursor: pointer;
-    transition: 0.2s;
-  }
-
-  .drop-zone.dragover {
-    background: #e9f7fc;
-  }
-</style>
-
-<div class="container py-5">
-  <h2 class="mb-4 fw-semibold">
-    <i class="fas fa-box-open me-2"></i>Add New Product
-  </h2>
+<div class="studio-form">
+  
 
   <form
     id="productForm"
@@ -107,11 +64,11 @@
 
     <!-- Multiple images -->
     <div class="mb-3">
-      <label class="form-label fw-bold">Images (JPG/JPEG/PNG/PDF)</label>
-      <div id="dropZone" class="drop-zone">
+      <label class="form-label fw-bold">Images (JPG, PNG or WebP)</label>
+      <button type="button" id="dropZone" class="drop-zone">
         <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i><br />Drag & drop or
         click
-      </div>
+      </button>
       <!-- NOTE name = files  -->
       <input
         type="file"

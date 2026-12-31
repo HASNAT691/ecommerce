@@ -1,108 +1,20 @@
-<style>
-    .table-wrapper {
-        max-height: 70vh;
-        overflow-y: auto;
-    }
-
-    .table thead th {
-        position: sticky;
-        top: 0;
-        background: #0d6efd;
-        color: #fff;
-    }
-
-    .desc-cell {
-        max-width: 280px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .thumb-container img {
-        width: 60px;
-        height: 60px;
-        object-fit: cover;
-        border-radius: 6px;
-        transition: .25s;
-    }
-
-    .thumb-container {
-        display: flex;
-        gap: .3rem;
-        flex-wrap: wrap;
-    }
-
-    .thumb-container img:hover {
-        transform: scale(1.8);
-        z-index: 10;
-        box-shadow: 0 0 8px rgba(0, 0, 0, .4);
-    }
-
-    /* optional scrollbar style */
-    .table-wrapper::-webkit-scrollbar {
-        width: 6px;
-    }
-
-    .table-wrapper::-webkit-scrollbar-thumb {
-        background: #c0c0c0;
-        border-radius: 4px;
-    }
-</style>
-
-<h3 class="mb-3 fw-semibold">Products</h3>
-
-<!-- top row: search / create -->
-<div class="row g-2 align-items-center mb-3">
-    <div class="col-md-6">
-        <form class="d-flex" method="GET" action="/admin/products">
-            <input type="text" name="search" class="form-control me-2"
-                placeholder="Search title / description / sub-category" value="<%= search || '' %>">
-            <button class="btn btn-outline-primary"><i class="fas fa-search"></i></button>
-        </form>
-    </div>
-    <div class="col-md-6 text-end">
-        <a href="/admin/products/create" class="btn btn-info">
-            <i class="fas fa-plus-circle me-1"></i>Create New
-        </a>
-    </div>
-</div>
-
-<!-- filters -->
-<div class="row mb-3">
-    <div class="col d-flex gap-3 flex-wrap justify-content-end">
-
-        <!-- category filter -->
-        <div class="dropdown">
-            <button class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
-                <%= currentCategory ? 'Category: ' +categories.find(c=>
-                    c._id.toString()===currentCategory)?.categoryName : 'Filter by Category' %>
-            </button>
-            <ul class="dropdown-menu">
-                <li><a class="dropdown-item" href="/admin/products">All Categories</a></li>
-                <% categories.forEach(c=>{ %>
-                    <li><a class="dropdown-item" href="/admin/products?category=<%= c._id %>">
-                            <%= c.categoryName %>
-                        </a></li>
-                    <% }) %>
-            </ul>
-        </div>
-
-        <!-- sort -->
-        <div class="dropdown">
-            <button class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
-                Sort: <%= currentSort==='desc' ?'High→Low':'Low→High' %>
-            </button>
-            <ul class="dropdown-menu">
-                <li><a class="dropdown-item" href="/admin/products?sort=asc">Low → High</a></li>
-                <li><a class="dropdown-item" href="/admin/products?sort=desc">High → Low</a></li>
-            </ul>
-        </div>
-    </div>
-</div>
-
-<!-- scrollable table -->
+<form class="studio-filters" action="/admin/products" method="get">
+  <input type="search" name="search" aria-label="Search products" class="form-control" placeholder="Search products" value="<%= search || '' %>">
+  <select name="category" aria-label="Category" class="form-select">
+    <option value="">All categories</option>
+    <% for (const c of categories) { %>
+      <option value="<%= c._id %>" <%= String(c._id)===currentCategory ? 'selected':'' %>><%= c.categoryName %></option>
+    <% } %>
+  </select>
+  <select name="sort" aria-label="Price order" class="form-select">
+    <option value="asc">Price, low first</option>
+    <option value="desc" <%= currentSort==='desc' ? 'selected' : '' %>>Price, high first</option>
+  </select>
+  <button class="btn btn-outline-primary">Apply</button>
+  <a href="/admin/products/create" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add product</a>
+</form>
 <div class="table-wrapper border rounded">
-    <table class="table table-hover align-middle mb-0">
+    <table class="table studio-list table-hover align-middle mb-0">
         <thead>
             <tr>
                 <th>ID</th>
@@ -116,39 +28,40 @@
             </tr>
         </thead>
         <tbody>
-            <% products.forEach(p=>{ %>
+            <% if (!products.length) { %><tr><td colspan="8">No matching products.</td></tr><% } %>
+        <% products.forEach(p=>{ %>
                 <tr>
-                    <td class="small">
-                        <%= p._id %>
+                    <td data-label="ID" class="small">
+                        <%= String(p._id).slice(-8) %>
                     </td>
-                    <td><strong>
+                    <td data-label="Title"><strong>
                             <%= p.title %>
                         </strong></td>
-                    <td class="desc-cell" title="<%= p.description %>">
+                    <td data-label="Description" class="desc-cell" title="<%= p.description %>">
                         <%= p.description %>
                     </td>
-                    <td>
+                    <td data-label="Category">
                         <%= p.category ? p.category.categoryName : 'N/A' %>
                     </td>
-                    <td class="text-end">
+                    <td data-label="Price (PKR)" class="text-end">
                         <%= p.price.toLocaleString() %>
                     </td>
-                    <td class="text-center">
-                        <%= p.isFeatured ? '★' : '' %>
+                    <td data-label="Featured" class="text-center">
+                        <%= p.isFeatured ? 'Yes' : 'No' %>
                     </td>
 
                     <!-- images -->
-                    <td>
+                    <td data-label="Images">
                         <div class="thumb-container">
                             <% (p.images||[]).forEach(img=> { %>
-                                <img src="<%= imageUrl(img) %>">
+                                <img alt="" loading="lazy" src="<%= imageUrl(img) %>">
                                 <% }) %>
                         </div>
                     </td>
 
                     <!-- actions -->
-                    <td>
-                        <a href="/admin/products/edit/<%= p._id %>" class="btn btn-sm btn-primary me-1">
+                    <td data-label="Actions">
+                        <a href="/admin/products/edit/<%= p._id %>" class="btn btn-sm btn-primary me-1" aria-label="Edit product">
                             <i class="fas fa-pen"></i>
                         </a>
                         <form action="/admin/products/delete/<%= p._id %>" method="post" class="d-inline" data-confirm="Delete this product?">

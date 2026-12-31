@@ -1,127 +1,5 @@
-<style>
-  body {
-    font-family: "Inter", sans-serif;
-    background-color: #fcf9f2;
-  }
-
-  .checkout-card {
-    border-radius: 1rem;
-    box-shadow: 0 0 20px rgba(0, 0, 0, 0.05);
-    background-color: #fff;
-    /* Ensure white background for cards */
-  }
-
-  .total-box {
-    background-color: #f0f0f0;
-    /* Lighter background for totals */
-    border-radius: 0.5rem;
-    padding: 1rem;
-  }
-
-  #easypaisaDetails {
-    display: none;
-    /* Hidden by default */
-    background-color: #e9ecef;
-    /* Slightly darker than total-box */
-    padding: 1rem;
-    border-radius: 0.5rem;
-    margin-top: 1rem;
-    border: 1px solid #dee2e6;
-  }
-
-  .product-item-img {
-    width: 50px;
-    height: 60px;
-    object-fit: cover;
-    border-radius: 0.3rem;
-  }
-
-  .accordion-button {
-    font-weight: 600;
-    color: #212529;
-    /* Darker text for accordion headers */
-    background-color: #fcf9f2;
-    /* Light background */
-    border-bottom: 1px solid rgba(0, 0, 0, 0.125);
-  }
-
-  .accordion-button:not(.collapsed) {
-    color: #123d34;
-    /* Primary blue when active */
-    background-color: #fcf9f2;
-    /* Light blue background when active */
-    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.125);
-  }
-
-  .accordion-item {
-    border-radius: 0.5rem;
-    margin-bottom: 0.75rem;
-    overflow: hidden;
-    border: 1px solid rgba(0, 0, 0, 0.125);
-  }
-
-  .btn-success {
-    background-color: #123d34;
-    border-color: #123d34;
-  }
-
-  .btn-success:hover {
-    background-color: #215849;
-    border-color: #1e7e34;
-  }
-
-  .form-control,
-  .btn {
-    border-radius: 0.3rem;
-  }
-
-  /* Order Confirmed Modal Animation */
-  .modal-body .fa-check-circle {
-    animation: bounceIn 0.8s forwards;
-  }
-
-  @keyframes bounceIn {
-
-    0%,
-    20%,
-    40%,
-    60%,
-    80%,
-    100% {
-      transition-timing-function: cubic-bezier(0.215, 0.61, 0.355, 1);
-    }
-
-    0% {
-      opacity: 0;
-      transform: scale3d(0.3, 0.3, 0.3);
-    }
-
-    20% {
-      transform: scale3d(1.1, 1.1, 1.1);
-    }
-
-    40% {
-      transform: scale3d(0.9, 0.9, 0.9);
-    }
-
-    60% {
-      opacity: 1;
-      transform: scale3d(1.03, 1.03, 1.03);
-    }
-
-    80% {
-      transform: scale3d(0.97, 0.97, 0.97);
-    }
-
-    100% {
-      opacity: 1;
-      transform: scale3d(1, 1, 1);
-    }
-  }
-</style>
-
-  <div class="container my-5">
-    <h2 class="text-center mb-4">Checkout</h2>
+<%- include('../../partials/pageHeading', {heading:"Checkout", section:"Your order"}) %>
+<div class="ar-shell ar-checkout ar-space">
 
     <% if (!cart || cart.items.length===0) { %>
       <div class="text-center py-5">
@@ -133,7 +11,7 @@
       <% } else { %>
         <div class="row g-4">
           <!-- Forms Section -->
-          <div class="col-md-7">
+          <div class="col-lg-7">
             <div class="accordion" id="checkoutAccordion">
               <!-- Shipping Information -->
               <div class="accordion-item checkout-card">
@@ -270,7 +148,7 @@
           </div>
 
           <!-- Order Summary -->
-          <div class="col-md-5">
+          <div class="col-lg-5">
             <div class="card p-4 checkout-card">
               <h5 class="mb-3">Order Summary</h5>
               <ul class="list-group mb-3">

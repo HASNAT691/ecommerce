@@ -1,51 +1,6 @@
-<style>
-  body {
-    background: linear-gradient(135deg, #f6f8f9 0%, #e5ebee 100%);
-  }
-
-  .btn-gradient {
-    background: linear-gradient(to right, #4A90E2, #6BDFFF);
-    color: white;
-    border: none;
-  }
-
-  .btn-gradient:hover {
-    background: linear-gradient(to right, #357ABD, #5AC8FA);
-  }
-
-  .subcategory-list {
-    padding-left: 1rem;
-    margin: 0;
-  }
-
-  .subcategory-list li {
-    list-style-type: disc;
-    font-size: 0.95rem;
-  }
-
-  .table-wrapper {
-    max-height: 500px;
-    overflow-y: auto;
-    overflow-x: auto;
-    border-radius: 8px;
-    box-shadow: 0 0 10px rgba(0, 0, 0, 0.08);
-    background-color: white;
-  }
-
-  .no-data {
-    text-align: center;
-    font-style: italic;
-    color: #888;
-    padding: 2rem;
-    background-color: #fff;
-    border: 1px dashed #ccc;
-    border-radius: 8px;
-  }
-</style>
-
 <div class="container py-4">
   <div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="fw-semibold">Categories</h3>
+    <span><%= categories.length %> total</span>
     <a href="/admin/categories/create" class="btn btn-gradient">
       <i class="fa fa-plus me-1"></i> Create New Category
     </a>
@@ -53,8 +8,8 @@
 
   <% if (categories.length> 0) { %>
     <div class="table-wrapper">
-      <table class="table table-bordered table-hover align-middle mb-0">
-        <thead class="table-dark text-center">
+      <table class="table studio-list table-bordered table-hover align-middle mb-0">
+        <thead class="text-center">
           <tr>
             <th>ID</th>
             <th>Category Name</th>
@@ -65,13 +20,13 @@
         <tbody>
           <% for (let i=0; i < categories.length; i++) { %>
             <tr>
-              <td>
+              <td data-label="ID">
                 <%= categories[i]._id %>
               </td>
-              <td class="fw-medium">
+              <td data-label="Category Name" class="fw-medium">
                 <%= categories[i].categoryName %>
               </td>
-              <td>
+              <td data-label="Subcategories">
                 <ul class="subcategory-list">
                   <% categories[i].subcategories.forEach(function(sub) { %>
                     <li>
@@ -80,7 +35,7 @@
                     <% }) %>
                 </ul>
               </td>
-              <td class="text-center">
+              <td data-label="Actions" class="text-center">
                 <a href="/admin/categories/edit/<%= categories[i]._id %>" class="btn btn-outline-primary btn-sm me-1"
                   title="Edit">
                   <i class="fa fa-pen"></i>

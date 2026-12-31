@@ -1,47 +1,5 @@
-<!-- ─────────  GLOBAL STYLES (same as Create) ───────── -->
-<style>
-  body {
-    background: linear-gradient(135deg, #f6f8f9 0%, #e5ebee 100%)
-  }
-
-  .form-control-underline {
-    border: none;
-    border-bottom: 2px solid #ced4da;
-    border-radius: 0
-  }
-
-  .form-control-underline:focus {
-    border-bottom-color: #4A90E2;
-    box-shadow: none
-  }
-
-  .btn-gradient {
-    background: linear-gradient(to right, #4A90E2, #6BDFFF);
-    color: #fff;
-    border: none
-  }
-
-  .btn-gradient:hover {
-    background: linear-gradient(to right, #357ABD, #5AC8FA)
-  }
-
-  .drop-zone {
-    border: 2px dashed #4A90E2;
-    border-radius: 10px;
-    padding: 40px;
-    text-align: center;
-    color: #6c757d;
-    cursor: pointer;
-    transition: .2s
-  }
-
-  .drop-zone.dragover {
-    background: #e9f7fc
-  }
-</style>
-
-<div class="container py-5">
-  <h2 class="mb-4 fw-semibold"><i class="fas fa-edit me-2"></i>Edit Product</h2>
+<div class="studio-form">
+  
 
   <form id="productForm" data-selected="<%= JSON.stringify(product.subcategories || []) %>" class="needs-validation" method="POST" enctype="multipart/form-data" novalidate>
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
@@ -102,9 +60,9 @@
     <!-- Add more -->
     <div class="mb-3">
       <label class="form-label fw-bold">Add More Images</label>
-      <div id="dropZone" class="drop-zone mb-2">
+      <button type="button" id="dropZone" class="drop-zone mb-2">
         <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i><br>Drag & drop or click
-      </div>
+      </button>
       <input type="file" name="files" id="fileInp" multiple class="d-none" accept=".jpg,.jpeg,.png,.webp">
       <div id="fileName" class="form-text"></div>
     </div>
@@ -131,7 +89,7 @@
       <div id="subChk" class="mb-2"></div>
 
       <!-- Add-new subcategory inline -->
-      <div class="input-group w-50">
+      <div class="input-group">
         <input type="text" id="newSubInput" class="form-control form-control-underline"
           placeholder="Add new subcategory">
         <button class="btn btn-sm btn-outline-primary" id="addSubBtn" type="button">Add</button>

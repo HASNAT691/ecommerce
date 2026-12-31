@@ -1,77 +1,9 @@
-<style>
-    body {
-        font-family: 'Inter', sans-serif;
-        background-color: #f8f9fa;
-    }
-
-    .admin-card {
-        border-radius: 0.75rem;
-        box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, .05);
-        background-color: #fff;
-        margin-bottom: 1.5rem;
-    }
-
-    .order-details-card {
-        border: 1px solid #e0e0e0;
-        border-radius: 0.5rem;
-        padding:
-            1.5rem;
-        margin-bottom: 1.5rem;
-        background-color: #fcfcfc;
-    }
-
-    .product-item-img {
-        width: 40px;
-        height: 40px;
-        object-fit: cover;
-        border-radius: 0.25rem;
-    }
-
-    .order-status-badge {
-        padding: .4em .6em;
-        border-radius:
-            .375rem;
-        font-size: .8em;
-        font-weight: 600;
-    }
-
-    .status-Pending {
-        background-color: #ffc107;
-        color: #343a40;
-    }
-
-    /* Warning yellow */
-    .status-Confirmed {
-        background-color: #0d6efd;
-        color: #fff;
-    }
-
-    /* Primary blue */
-    .status-Shipped {
-        background-color: #17a2b8;
-        color: #fff;
-    }
-
-    /* Info cyan */
-    .status-Delivered {
-        background-color: #28a745;
-        color: #fff;
-    }
-
-    /* Success green */
-    .status-Cancelled {
-        background-color: #dc3545;
-        color: #fff;
-    }
-</style>
-
-<body>
     <div class="container-fluid py-4">
         <div class="d-flex justify-content-between align-items-center mb-4">
             <a href="/admin/customers" class="btn btn-secondary btn-sm"><i class="fas fa-arrow-left me-2"></i>Back
                 to Customers</a>
-            <h1 class="mb-0 text-center flex-grow-1">Order History for <%= customer.name || customer.email %>
-            </h1>
+            <h2 class="mb-0"><%= customer.name || customer.email %>
+            </h2>
             <div></div> <!-- Placeholder for alignment -->
         </div>
 
@@ -211,4 +143,3 @@
             });
         });
     </script>
-</body>

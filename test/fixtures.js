@@ -39,6 +39,8 @@ function fixtures(mock) {
   const orders = [];
   let wishlist;
   const same = (id, doc) => String(id) === String(doc._id);
+  mock.method(User, "aggregate", ([first]) => query(first.$lookup
+    ? [{ ...user.toObject(), password: undefined, orderCount: orders.length, createdAt: new Date() }] : []));
   mock.method(User, "countDocuments", () => 1);
   mock.method(User, "findOne", ({ email }) => email === user.email ? user : null);
   mock.method(User, "findById", id => query(same(id, user) ? user : null));

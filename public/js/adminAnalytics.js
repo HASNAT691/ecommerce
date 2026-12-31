@@ -17,8 +17,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 datasets: [{
                     label: 'Sales (PKR)',
                     data: data.salesValues,
-                    backgroundColor: '#6366f1',
-                    borderColor: '#6366f1',
+                    backgroundColor: '#1e5043',
+                    borderColor: '#1e5043',
                     borderWidth: 1
                 }]
             },
@@ -45,8 +45,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 datasets: [{
                     label: 'New Signups',
                     data: data.userValues,
-                    borderColor: '#10b981',
-                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                    borderColor: '#ad7d3a',
+                    backgroundColor: 'rgba(173, 125, 58, 0.1)',
                     borderWidth: 2,
                     fill: true,
                     tension: 0.3
@@ -70,7 +70,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const activeCategories = data.categoriesList.filter(c => c.productCount > 0 || c.revenue > 0);
         const pieLabels = activeCategories.length > 0 ? activeCategories.map(c => c.name) : ['No Categories Active'];
         const pieData = activeCategories.length > 0 ? activeCategories.map(c => c.productCount) : [1];
-        const pieColors = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#3b82f6'];
+        const pieColors = ['#1e5043', '#ad7d3a', '#89aa94', '#993c37', '#d7bd8b'];
 
         const productCtx = document.getElementById('productPerformanceChart').getContext('2d');
         new Chart(productCtx, {

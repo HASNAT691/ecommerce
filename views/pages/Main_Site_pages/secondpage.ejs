@@ -9,9 +9,11 @@
     return '/secondpage?' + params;
   }
 %>
+<%- include('../../partials/pageHeading', {
+  section: search ? 'Search' : 'The collection',
+  heading: search ? 'Results for “' + search + '”' : subcategory || category || (locals.isNew ? 'New Arrivals' : 'All Products')
+}) %>
 <main class="ar-shell ar-shop">
-  <nav class="ar-crumb" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/secondpage">Shop</a><% if(category){ %> / <%= category %><% } %></nav>
-  <h1><%= search ? 'Results for “' + search + '”' : subcategory || category || (locals.isNew ? 'New Arrivals' : 'All Products') %></h1>
   <form class="ar-filters" action="/secondpage" method="get" id="catalogFilters">
     <% if(search){ %><input type="hidden" name="search" value="<%= search %>"><% } %>
     <% if(subcategory){ %><input type="hidden" name="subcategory" value="<%= subcategory %>"><% } %>

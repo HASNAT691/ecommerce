@@ -1,12 +1,8 @@
-<div class="container position-relative ar-wishlist">
-        <a href="/secondpage" class="back-to-shop">
-            <i class="bi bi-arrow-left"></i>
-            Back to Shop
-        </a>
-
-        <div class="page-header">
-            <div class="d-flex justify-content-between align-items-center">
-                <h2 class="mb-0"><i class="bi bi-heart-fill me-2"></i>My Wishlist</h2>
+<%- include('../../partials/pageHeading', {heading:"My Wishlist", section:"Your selection"}) %>
+<div class="ar-shell ar-wishlist">
+  <div class="page-header">
+    <div class="d-flex justify-content-between align-items-center">
+      <a href="/secondpage" class="ar-back"><i class="bi bi-arrow-left"></i> Back to shop</a>
                 <div class="user-info d-flex align-items-center">
                     <span class="me-3">
                         <i class="bi bi-person-circle me-2"></i>
@@ -26,14 +22,14 @@
                 Your wishlist is empty. Browse our products to add items to your wishlist!
             </div>
         <% } else { %>
-            <div class="row row-cols-2 row-cols-md-3 g-3 g-md-4">
+            <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3 g-md-4">
                 <% wishlist.items.forEach(item => { %>
                     <div class="col">
                         <div class="card h-100">
-                            <img src="<%= imageUrl(item.picture) %>" class="card-img-top" alt="<%=item.title%>">
+                            <a href="/product/<%= item.productId %>"><img src="<%= imageUrl(item.picture) %>" class="card-img-top" alt="<%=item.title%>"></a>
                             <div class="card-body">
                                 <h5 class="card-title"><%=item.title%></h5>
-                                <p class="card-text">Rs. <%=item.price%></p>
+                                <p class="card-text">PKR <%= item.price.toLocaleString("en-PK") %></p>
                                 <div class="d-flex gap-2">
                                     <button class="btn btn-primary flex-grow-1 add-to-cart"
                                             data-product-id="<%=item.productId%>"
@@ -124,7 +120,7 @@
                     } else if (result.success) {
                         document.querySelectorAll('#cartCount, #mobileCartCount').forEach(el => el.textContent = result.cartCount);
                         alert('Added to cart successfully!');
-                    } else { alert(result.error || 'Product unavailable.'); }
+              } else { alert(result.error || 'Product unavailable.'); }
                 } catch (error) {
                     console.error('Error:', error);
                     alert('Error adding item to cart');

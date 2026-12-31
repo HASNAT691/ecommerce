@@ -1,13 +1,15 @@
-<div class="container ar-account">
-  <div class="row justify-content-center">
-    <div class="col-md-6">
+<div class="ar-shell ar-account">
+  <div class="ar-auth">
+    <div class="ar-portrait" aria-hidden="true"><span class="ar-fabric ar-fabric-0"></span></div>
+    <div>
       <div class="card">
         <div class="card-header">
-          <h3 class="text-center mb-0">Sign in to your account</h3>
+          <div class="ar-kicker"><%- include('../../partials/ornament') %>My account</div>
+          <h1>Sign in</h1>
         </div>
         <div class="card-body p-4">
           <% if (error) { %>
-            <div class="alert alert-danger rounded-pill">
+            <div class="alert alert-danger">
               <i class="bi bi-exclamation-circle me-2"></i>
               <%= error %>
             </div>

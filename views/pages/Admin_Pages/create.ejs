@@ -51,6 +51,7 @@
     enctype="multipart/form-data"
     novalidate
   >
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <!-- Title -->
     <div class="mb-3">
       <label class="form-label fw-bold">Product Title</label>
@@ -118,7 +119,7 @@
         id="fileInp"
         multiple
         class="d-none"
-        accept=".jpg,.jpeg,.png,.pdf"
+        accept=".jpg,.jpeg,.png,.webp"
       />
       <div id="fileName" class="form-text"></div>
     </div>
@@ -145,18 +146,9 @@
       <div id="subChk"></div>
     </div>
 
-    <!-- Sizes -->
-    <div class="mb-3">
-      <label class="form-label fw-bold">Available Sizes (comma-separated, optional)</label>
-      <input
-        type="text"
-        name="sizes"
-        class="form-control form-control-underline"
-        placeholder="e.g. Small, Medium, Large, XL, Free Size"
-      />
-      <div class="form-text">Leave blank if this product does not require sizing (e.g. Unstitched Lawn).</div>
-    </div>
-
+    <label class="form-label d-block mb-3">Available sizes (comma-separated)
+      <input class="form-control" type="text" name="sizes" placeholder="S, M, L">
+    </label>
     <!-- Featured -->
     <div class="form-check form-switch mb-4 ms-5">
       <input
@@ -174,7 +166,7 @@
   </form>
 </div>
 
-<script>
+<script nonce="<%= nonce %>">
   const d = document;
   /* ========== drag-drop ========= */
   const dz = document.getElementById("dropZone"),
@@ -214,16 +206,7 @@
       subWrap.style.display = "none";
       return;
     }
-    // plain for-loop to create checkboxes
-    for (let i = 0; i < subs.length; i++) {
-      const s = subs[i];
-      const uid = "sub_" + s.split(' ').join('_');
-      subChk.innerHTML += `
-        <div class='form-check form-check-inline mb-2'>
-          <input class='form-check-input' type='radio' name='subcategories' value='${s}' id='${uid}' required>
-          <label class='form-check-label fw-bold' for='${uid}'>${s}</label>
-        </div>`;
-    }
+    renderSubcategories(subChk, subs);
     subWrap.style.display = "block";
   });
 

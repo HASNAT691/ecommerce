@@ -197,6 +197,8 @@
             100% { transform: translateY(0px) rotate(360deg); }
         }
     </style>
+  <meta name="csrf-token" content="<%= csrfToken %>">
+    <script nonce="<%= nonce %>" src="/js/csrf-helper.js"></script>
 </head>
 <body>
     <div class="split-container">
@@ -244,7 +246,7 @@
         </div>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+    <script nonce="<%= nonce %>" src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.10.0/font/bootstrap-icons.min.css" rel="stylesheet">
     
 

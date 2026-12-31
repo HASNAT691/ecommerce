@@ -1,0 +1,21 @@
+<div class="ar-products" data-catalog>
+  <% for (const item of products) { %>
+    <article class="ar-item">
+      <a class="ar-item-link" href="/product/<%= item._id %>">
+        <span class="ar-product-photo">
+          <img loading="lazy" src="<%= imageUrl(item.images) %>" alt="<%= item.title %>">
+          <% if (item.images?.length > 1) { %><img class="ar-alternate" src="<%= imageUrl(item.images[1]) %>" loading="lazy" alt=""><% } %>
+          <% if (!item.inStock) { %><span class="ar-sold">Out of stock</span><% } %>
+        </span>
+        <h3><%= item.title %></h3>
+        <span class="ar-price">PKR <%= item.price.toLocaleString('en-PK') %></span>
+      </a>
+      <% if (!item.inStock || item.sizes?.length) { %>
+        <a href="/product/<%= item._id %>" class="ar-add"><%= item.inStock ? 'Choose size' : 'View details' %> <i class="bi bi-arrow-right"></i></a>
+      <% } else { %>
+        <button type="button" class="ar-add" data-add-id="<%= item._id %>">Add to bag <i class="bi bi-plus-lg"></i></button>
+      <% } %>
+    </article>
+  <% } %>
+</div>
+<p class="ar-feedback" role="status" hidden></p>

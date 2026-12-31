@@ -1,4 +1,4 @@
-<div class="container mt-5 pt-5">
+<div class="container ar-account">
   <div class="row justify-content-center">
     <div class="col-md-6">
       <div class="card">
@@ -10,14 +10,14 @@
           <div class="alert alert-danger"><%= error %></div>
           <% } %>
           <form action="/user/register" method="POST">
-            <input type="hidden" name="_csrf" value="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
             <div class="mb-3">
               <label for="name" class="form-label">Full Name</label>
               <input
                 type="text"
                 class="form-control"
                 id="name"
-                name="name"
+                name="name" maxlength="100" autocomplete="name"
                 required
               />
             </div>
@@ -39,7 +39,7 @@
                 id="password"
                 name="password"
                 required
-                minlength="6"
+                minlength="8" autocomplete="new-password"
               />
             </div>
             <button type="submit" class="btn btn-primary w-100">

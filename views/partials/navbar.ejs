@@ -1,354 +1,82 @@
-<header>
-  <div class="uppertag py-2">
-    <p class="mb-0">
-      In Pakistan, a flat fee of PKR 190 will be charged on all orders | Free
-      International Shipping Above USD 300 (T&C Apply) - UAN/WhatsApp:
-      +92 344 1222667
-    </p>
+<%
+  const links = [
+    ['New Arrivals','/secondpage?sort=newest'],
+    ['Stitched','/secondpage?category=Stitched'],
+    ['Unstitched','/secondpage?category=Unstitched',['2-Piece','3-Piece','Embroidered']],
+    ['Ready to Wear','/secondpage?category=Ready-to-Wear',['Kurtis','CoOrd','Shirts']],
+    ['Kids','/secondpage?category=Kids']
+  ];
+  const collections = {
+    'Summer Collection':['Lawn','Cambric','Cotton'], 'Winter Collection':['Khaddar','Linen','Marina'],
+    'Formal Fabrics':['Chiffon','Silk','Organza'], 'Occasion Wear':['Party','Wedding','Eid']
+  };
+%>
+<header class="ar-header">
+  <div class="ar-notice">
+    <a class="ar-help" href="https://wa.me/923441222667"><i class="bi bi-whatsapp"></i> Chat with us</a>
+    <a href="/shipping-policy" class="ar-shipping">Free standard delivery on orders of PKR 5,000+</a>
+    <a class="ar-track" href="/track-order"><i class="bi bi-truck"></i> Track order</a>
   </div>
-  <nav class="navbar navbar-expand-lg navbar-light bg-white shadow">
-    <div class="container-fluid d-flex justify-content-around">
-      <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#offcanvasNavbar">
-        <span class="navbar-toggler-icon"></span>
-      </button>
-      <div>
-        <a class="navbar-brand" href="/">
-          <span class="fs-4 fw-bold text-uppercase tracking-wider" style="font-family: 'Outfit', 'Inter', sans-serif; letter-spacing: 2px; color: #111;">AL-REHAN <span class="fw-light small" style="font-size: 0.6em; letter-spacing: 1px;">GARMENTS</span></span>
-        </a>
-      </div>
-      <div class="d-none d-lg-block">
-        <ul class="navbar-nav d-flex flex-row">
-          <li class="nav-item mx-2">
-            <a class="nav-link" href="/secondpage?category=Kids">
-              <span class="fs-6">Kids</span>
-            </a>
-          </li>
-          <li class="nav-item mx-2">
-            <a class="nav-link" href="/secondpage?category=Stitched">
-              <span class="fs-6">Stitched</span>
-            </a>
-          </li>
-          <li class="nav-item dropdown position-static category-hover">
-            <a class="nav-link" href="#" id="UStichedDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <span class="fs-6">Un-Stitched</span>
-            </a>
-            <div class="dropdown-menu shadow border bg-white w-25" aria-labelledby="UStichedDropdown"
-              style="top: 70%; left: 15%">
-              <a href="/secondpage?category=Unstitched&subcategory=2-Piece"
-                class="dropdown-item text-center border-bottom">2-Piece</a>
-              <a href="/secondpage?category=Unstitched&subcategory=3-Piece"
-                class="dropdown-item text-center border-bottom">3-Piece</a>
-              <a href="/secondpage?category=Unstitched&subcategory=Embroidered"
-                class="dropdown-item text-center">Embroidered</a>
-            </div>
-          </li>
-          <li class="nav-item dropdown position-static category-hover">
-            <a class="nav-link dropdown-toggle" href="#" id="categoryDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-              Categories
-            </a>
-            <div class="dropdown-menu shadow border bg-white w-100 mt-0 p-4" aria-labelledby="categoryDropdown"
-              style="top: 70%; left: 0">
-              <div class="row row-cols-4">
-                <div class="col border-end border-light-subtle">
-                  <h6 class="text-dark fw-bold">Summer Collection</h6>
-                  <a class="dropdown-item" href="/secondpage?category=Summer Collection&subcategory=Lawn">Lawn</a>
-                  <a class="dropdown-item" href="/secondpage?category=Summer Collection&subcategory=Cambric">Cambric</a>
-                  <a class="dropdown-item" href="/secondpage?category=Summer Collection&subcategory=Cotton">Cotton</a>
-                </div>
-                <div class="col border-end border-light-subtle">
-                  <h6 class="text-dark fw-bold">Winter Collection</h6>
-                  <a class="dropdown-item" href="/secondpage?category=Winter Collection&subcategory=Khaddar">Khaddar</a>
-                  <a class="dropdown-item" href="/secondpage?category=Winter Collection&subcategory=Linen">Linen</a>
-                  <a class="dropdown-item" href="/secondpage?category=Winter Collection&subcategory=Marina">Marina</a>
-                </div>
-                <div class="col border-end border-light-subtle">
-                  <h6 class="text-dark fw-bold">Formal Fabrics</h6>
-                  <a class="dropdown-item" href="/secondpage?category=Formal Fabrics&subcategory=Chiffon">Chiffon</a>
-                  <a class="dropdown-item" href="/secondpage?category=Formal Fabrics&subcategory=Silk">Silk</a>
-                  <a class="dropdown-item" href="/secondpage?category=Formal Fabrics&subcategory=Organza">Organza</a>
-                </div>
-                <div class="col">
-                  <h6 class="text-dark fw-bold">Occasion Wear</h6>
-                  <a class="dropdown-item" href="/secondpage?category=Occasion Wear&subcategory=Party">Party Wear</a>
-                  <a class="dropdown-item" href="/secondpage?category=Occasion Wear&subcategory=Wedding">Wedding/Formal</a>
-                  <a class="dropdown-item" href="/secondpage?category=Occasion Wear&subcategory=Eid">Eid Collection</a>
-                </div>
-              </div>
-            </div>
-          </li>
-          <li class="nav-item dropdown position-static category-hover">
-            <a class="nav-link dropdown-toggle" href="#" id="RTWDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-              <span class="fs-6">Ready-To-Wear</span>
-            </a>
-            <div class="dropdown-menu shadow bg-white border w-25" aria-labelledby="RTWDropdown"
-              style="top: 70%; left: 30%">
-              <a href="/secondpage?category=Ready-to-Wear&subcategory=Kurtis"
-                class="dropdown-item text-center border-bottom">Kurtis</a>
-              <a href="/secondpage?category=Ready-to-Wear&subcategory=CoOrd"
-                class="dropdown-item text-center border-bottom">Co-Ord Sets</a>
-              <a href="/secondpage?category=Ready-to-Wear&subcategory=Shirts"
-                class="dropdown-item text-center border-bottom">Shirts</a>
-            </div>
-          </li>
-          <li class="nav-item mx-2">
-            <a class="nav-link" href="/about-us">
-              <span class="fs-6">About-Us</span>
-            </a>
-          </li>
-        </ul>
-      </div>
-      <div>
-        <ul class="navbar-nav d-flex flex-row gap-2 align-items-center">
-          <!-- Visible Header Search Bar (Desktop) -->
-          <li class="nav-item d-none d-md-block me-1">
-            <form action="/secondpage" method="GET" class="d-flex align-items-center" id="headerSearchForm">
-              <div class="input-group input-group-sm" style="width: 210px;">
-                <input type="text" name="search" class="form-control rounded-start-pill ps-3" placeholder="Search products..." value="<%= typeof search !== 'undefined' ? search : '' %>" required />
-                <button class="btn btn-dark rounded-end-pill px-3" type="submit" aria-label="Search">
-                  <i class="fa-solid fa-magnifying-glass"></i>
-                </button>
-              </div>
-            </form>
-          </li>
-          <!-- Mobile Search Toggle Icon -->
-          <li class="nav-item d-md-none">
-            <a class="nav-link" href="#" id="navbarSearchIcon" role="button" aria-label="Toggle search">
-              <i class="fa-solid fa-magnifying-glass"></i>
-              <span class="d-block">Search</span>
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link" href="/profile">
-              <i class="fa-regular fa-user"></i>
-              <span class="d-block">Account</span>
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link" href="/track-order">
-              <i class="fa-solid fa-truck-fast"></i>
-              <span class="d-block">Track</span>
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link" href="https://wa.me/923441222667?text=Hi%2C%20I%20need%20assistance" target="_blank">
-              <i id="whatsapp" class="fa-brands fa-whatsapp"></i>
-              <span class="d-block">WhatsApp</span>
-            </a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link" href="/wishlist">
-              <i class="fa-regular fa-heart" style="font-size: 1.2rem;"></i>
-              <span class="d-block">Wishlist</span>
-            </a>
-          </li>
-          <li class="nav-item position-relative">
-            <a class="nav-link" href="/cart">
-              <i class="fa-solid fa-bag-shopping" style="font-size: 1.2rem;"></i>
-              <span class="badge bg-danger rounded-pill position-absolute top-0 end-0" id="cartCount" style="font-size: 0.6rem;"><%= typeof cartCount !== 'undefined' ? cartCount : 0 %></span>
-              <span class="d-block">Cart</span>
-            </a>
-          </li>
-        </ul>
-      </div>
-    </div>
-  </nav>
-
-  <!-- Sleek Top Search Bar Overlay with Backdrop -->
-  <div id="siteSearchOverlay" class="search-overlay-wrapper d-none" aria-modal="true" role="dialog" aria-label="Site Search">
-    <div class="search-overlay-backdrop" id="searchBackdrop"></div>
-    <div class="search-overlay-content bg-white shadow-lg border-bottom">
-      <div class="container py-3 py-md-4">
-        <form action="/secondpage" method="GET" class="search-overlay-form d-flex align-items-center gap-2">
-          <div class="input-group search-input-group flex-grow-1">
-            <span class="input-group-text bg-light border-0 ps-3">
-              <i class="fa-solid fa-magnifying-glass text-muted fs-6"></i>
-            </span>
-            <input
-              type="text"
-              name="search"
-              id="siteSearchInput"
-              class="form-control bg-light border-0 shadow-none py-2 py-md-2 fs-6"
-              placeholder="Search fabrics, suits, collections..."
-              value="<%= typeof search !== 'undefined' ? search : '' %>"
-              autocomplete="off"
-              required
-            />
-            <button class="btn btn-dark px-3 px-sm-4" type="submit" aria-label="Submit Search">
-              <span class="d-none d-sm-inline">Search</span>
-              <i class="fa-solid fa-arrow-right d-sm-none"></i>
-            </button>
+  <div class="ar-nav">
+    <button class="ar-tool ar-menu" data-open="arDrawer" aria-label="Open menu"><i class="bi bi-list"></i></button>
+    <%- include('brand') %>
+    <nav aria-label="Main navigation" class="ar-links">
+      <% links.forEach(([label,url,sub])=>{ %>
+        <div class="ar-navitem">
+          <a href="<%= url %>"><%= label %><% if (sub) { %> <i class="bi bi-chevron-down"></i><% } %></a>
+          <% if(sub){ %>
+          <div class="ar-drop">
+            <% sub.forEach(name=>{ %><a href="<%= url %>&amp;subcategory=<%= name %>"><%= name==='CoOrd'?'Co-ord sets':name %></a><% }) %>
           </div>
-          <button
-            type="button"
-            class="btn btn-light rounded-circle search-close-btn d-flex align-items-center justify-content-center ms-1"
-            id="closeSearchBtn"
-            aria-label="Close search"
-          >
-            <i class="fa-solid fa-xmark fs-5 text-dark"></i>
-          </button>
-        </form>
-
-        <div class="d-flex gap-2 align-items-center mt-3 small text-muted flex-wrap">
-          <span class="fw-bold text-dark me-1"><i class="fa-solid fa-fire text-danger me-1"></i>Popular:</span>
-          <a href="/secondpage?search=Summer+Lawn" class="badge rounded-pill bg-light text-dark border text-decoration-none py-2 px-3 search-tag">Summer Lawn</a>
-          <a href="/secondpage?search=Stitched" class="badge rounded-pill bg-light text-dark border text-decoration-none py-2 px-3 search-tag">Stitched</a>
-          <a href="/secondpage?search=Ready-to-Wear" class="badge rounded-pill bg-light text-dark border text-decoration-none py-2 px-3 search-tag">Ready to Wear</a>
-          <a href="/secondpage?search=Unstitched" class="badge rounded-pill bg-light text-dark border text-decoration-none py-2 px-3 search-tag">Unstitched</a>
-          <a href="/secondpage?search=Kids" class="badge rounded-pill bg-light text-dark border text-decoration-none py-2 px-3 search-tag">Kids</a>
+          <% } %>
+        </div>
+      <% }) %>
+      <div class="ar-navitem">
+        <a href="/#collections">Collections <i class="bi bi-chevron-down"></i></a>
+        <div class="ar-drop ar-mega">
+          <% for(const [categoryName,subs] of Object.entries(collections)){ %>
+            <div>
+              <a href="/secondpage?category=<%= encodeURIComponent(categoryName) %>"><strong><%= categoryName %></strong></a>
+              <% subs.forEach(name=>{ %><a href="/secondpage?category=<%= encodeURIComponent(categoryName) %>&amp;subcategory=<%= name %>"><%= name %></a><% }) %>
+            </div>
+          <% } %>
         </div>
       </div>
+    </nav>
+    <div class="ar-tools">
+      <button data-open="arSearch" class="ar-tool" aria-label="Search"><i class="bi bi-search"></i></button>
+      <a class="ar-tool ar-user" href="/profile" aria-label="My account"><i class="bi bi-person"></i></a>
+      <a class="ar-tool ar-heart" href="/wishlist" aria-label="Wishlist"><i class="bi bi-heart"></i></a>
+      <a class="ar-tool" href="/cart" aria-label="Shopping cart" aria-describedby="cartCount"><i class="bi bi-bag"></i><span id="cartCount" aria-live="polite"><%= cartCount %></span></a>
     </div>
   </div>
+  <dialog class="ar-dialog" id="arSearch" aria-labelledby="searchHeading">
+    <button class="ar-tool ar-close" data-close aria-label="Close search"><i class="bi bi-x-lg"></i></button>
+    <h2 id="searchHeading">Search the collection</h2>
+    <form action="/secondpage" method="get">
+      <input type="search" name="search" placeholder="Search by fabric, style or product" aria-label="Search products" value="<%= locals.search || '' %>" maxlength="100" autofocus required>
+      <button class="ar-tool" aria-label="Submit search"><i class="bi bi-arrow-right"></i></button>
+    </form>
+    <div class="ar-suggest"><% for (const term of ['Lawn','Embroidered','Stitched','Kids']) { %><a href="/secondpage?search=<%= term %>"><%= term %></a><% } %></div>
+  </dialog>
+  <dialog class="ar-dialog ar-drawer" id="arDrawer" aria-label="Store menu">
+    <button class="ar-tool ar-close" data-close aria-label="Close menu"><i class="bi bi-x-lg"></i></button>
+    <%- include('brand') %>
+    <nav aria-label="Store sections">
+      <% links.forEach(([label,url,sub])=>{ %>
+        <a href="<%= url %>"><%= label %></a>
+        <% if(sub){ %><div class="ar-sub"><% sub.forEach(name=>{ %><a href="<%= url %>&amp;subcategory=<%= name %>"><%= name==='CoOrd'?'Co-ord sets':name %></a><% }) %></div><% } %>
+      <% }) %>
+      <details><summary>Collections</summary>
+        <% for (const [name,fabrics] of Object.entries(collections)){ %>
+          <a href="/secondpage?category=<%= encodeURIComponent(name) %>"><%= name %></a>
+          <div class="ar-sub"><% fabrics.forEach(f=>{ %><a href="/secondpage?category=<%= encodeURIComponent(name) %>&amp;subcategory=<%= f %>"><%= f %></a><% }) %></div>
+        <% } %>
+      </details>
+      <a href="/profile">My account</a><a href="/wishlist">Wishlist</a>
+      <a href="/cart">Cart (<span id="mobileCartCount"><%= cartCount %></span>)</a>
+      <a href="/track-order">Track order</a><a href="/about-us">Our story</a>
+      <a href="https://wa.me/923441222667">WhatsApp</a>
+    </nav>
+  </dialog>
 </header>
-
-<div class="offcanvas offcanvas-start" tabindex="-1" id="offcanvasNavbar">
-  <div class="offcanvas-header border-bottom">
-    <h5 class="offcanvas-title">Menu</h5>
-    <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
-  </div>
-  <div class="offcanvas-body d-flex flex-column justify-content-between">
-    <ul class="navbar-nav">
-      <li class="nav-item border-top p-2">
-        <form action="/secondpage" method="GET" class="d-flex gap-1">
-          <input type="text" name="search" class="form-control form-control-sm" placeholder="Search products..." value="<%= typeof search !== 'undefined' ? search : '' %>" />
-          <button class="btn btn-dark btn-sm px-3" type="submit">
-            <i class="fa-solid fa-magnifying-glass"></i>
-          </button>
-        </form>
-      </li>
-      <li class="nav-item border-top">
-        <a class="nav-link py-2 text-secondary mnl" href="/profile">
-          <i class="fa-regular fa-user me-2"></i>Account
-        </a>
-      </li>
-      <li class="nav-item border-top">
-        <a class="nav-link py-2 text-secondary mnl" href="/secondpage?category=Kids">👶 Kids</a>
-      </li>
-      <li class="nav-item border-top">
-        <a class="nav-link py-2 text-secondary mnl" href="/secondpage?category=Stitched">🧵 Stitched</a>
-      </li>
-      <li class="nav-item border-top">
-        <a class="nav-link py-2 text-secondary mnl" href="/secondpage?category=Unstitched">🪡 Un-Stitched</a>
-      </li>
-      <li class="nav-item border-top">
-        <a class="nav-link py-2 text-secondary mnl" href="/secondpage">📦 Categories</a>
-      </li>
-      <li class="nav-item border-top">
-        <a class="nav-link py-2 text-secondary mnl" href="/secondpage?category=Ready-to-Wear">👗 Ready-To-Wear</a>
-      </li>
-      <li class="nav-item border-top">
-        <a class="nav-link py-2 text-secondary mnl" href="/about-us">ℹ️ About-Us</a>
-      </li>
-      <li class="nav-item border-top">
-        <a class="nav-link py-2 text-secondary mnl" href="/track-order">
-          <i class="fa-solid fa-truck-fast me-2"></i>Track
-        </a>
-      </li>
-      <li class="nav-item border-top">
-        <a class="nav-link py-2 text-secondary" href="https://wa.me/923441222667?text=Hi%2C%20I%20need%20assistance" target="_blank">
-          <i class="fa-brands fa-whatsapp me-2"></i>WhatsApp
-        </a>
-      </li>
-      <li class="nav-item border-top">
-        <a class="nav-link py-2 text-secondary mnl" href="/wishlist">
-          <img src="/images/wishlist_icon.png" height="20" class="me-2" />Wishlist
-        </a>
-      </li>
-      <li class="nav-item border-top">
-        <a class="nav-link py-2 text-secondary mnl" href="/cart">
-          <img src="/images/shopping_icon.png" height="20" class="me-2" />Cart
-          <span class="badge bg-danger rounded-pill ms-2" id="mobileCartCount"><%= typeof cartCount !== 'undefined' ? cartCount : 0 %></span>
-        </a>
-      </li>
-    </ul>
-    <div class="mt-4 text-center border-top pt-3">
-      <a href="#" class="text-dark me-3"><i class="fa-brands fa-facebook fa-lg"></i></a>
-      <a href="#" class="text-dark me-3"><i class="fa-brands fa-instagram fa-lg"></i></a>
-      <a href="https://wa.me/923441222667" target="_blank" class="text-dark"><i class="fa-brands fa-whatsapp fa-lg"></i></a>
-    </div>
-  </div>
-</div>
-
-<script>
-  // Mobile nav links: forcefully clear Bootstrap body locks then navigate
-  (function () {
-    function goTo(href) {
-      // Strip Bootstrap's body overflow locks immediately
-      document.body.removeAttribute('style');
-      document.body.removeAttribute('data-bs-overflow');
-      document.body.removeAttribute('data-bs-padding-right');
-      // Remove leftover backdrop overlays
-      document.querySelectorAll('.offcanvas-backdrop').forEach(function(el){ el.remove(); });
-      // Navigate
-      window.location.href = href;
-    }
-
-    document.addEventListener('DOMContentLoaded', function () {
-      document.querySelectorAll('.mnl').forEach(function (link) {
-        link.addEventListener('click', function (e) {
-          e.preventDefault();
-          e.stopPropagation();
-          goTo(this.getAttribute('href'));
-        });
-      });
-
-      // Modern Search Overlay Logic
-      const searchIcon = document.getElementById('navbarSearchIcon');
-      const searchOverlay = document.getElementById('siteSearchOverlay');
-      const searchBackdrop = document.getElementById('searchBackdrop');
-      const searchInput = document.getElementById('siteSearchInput');
-      const closeSearchBtn = document.getElementById('closeSearchBtn');
-
-      function openSearch() {
-        if (!searchOverlay) return;
-        searchOverlay.classList.remove('d-none');
-        // Force reflow for smooth CSS transitions
-        void searchOverlay.offsetHeight;
-        searchOverlay.classList.add('is-open');
-        document.body.style.overflow = 'hidden';
-        setTimeout(() => {
-          if (searchInput) searchInput.focus();
-        }, 150);
-      }
-
-      function closeSearch() {
-        if (!searchOverlay) return;
-        searchOverlay.classList.remove('is-open');
-        document.body.style.overflow = '';
-        setTimeout(() => {
-          searchOverlay.classList.add('d-none');
-        }, 280);
-      }
-
-      if (searchIcon && searchOverlay) {
-        searchIcon.addEventListener('click', function (e) {
-          e.preventDefault();
-          if (searchOverlay.classList.contains('is-open')) {
-            closeSearch();
-          } else {
-            openSearch();
-          }
-        });
-      }
-
-      if (closeSearchBtn) {
-        closeSearchBtn.addEventListener('click', function (e) {
-          e.preventDefault();
-          closeSearch();
-        });
-      }
-
-      if (searchBackdrop) {
-        searchBackdrop.addEventListener('click', function () {
-          closeSearch();
-        });
-      }
-
-      document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape' && searchOverlay && searchOverlay.classList.contains('is-open')) {
-          closeSearch();
-        }
-      });
-    });
-  })();
-</script>

@@ -1,13 +1,12 @@
 const mongoose = require("mongoose");
 const express = require("express");
 const router = express.Router();
-const multer = require("multer");
 const bcrypt = require("bcryptjs");
 const rateLimit = require("express-rate-limit");
 const { validateStringFields } = require("../../middlewares/validation.middleware");
-const { doubleCsrfProtection } = require("../../middlewares/csrf.middleware");
-const fs = require('fs'); // For file system operations (deleting images)
-const path = require('path'); // For path manipulation
+const { isAdminAuthenticated, signIn } = require("../../middlewares/auth");
+const { parseImages, saveProductImage, sendReceipt } = require("../../services/uploads");
+const { literalSearch, validId, passwordAllowed } = require("../../services/validation");
 
 const Admin = require("../../model/login.model");
 const Product = require("../../model/products.models"); // Assuming your model file is products.model.js
@@ -15,43 +14,20 @@ const Category = require("../../model/category.model");
 const Order = require("../../model/order.model"); // Ensure Order model is imported
 const User = require("../../model/user.model"); // Ensure User model is imported
 
-// Middleware for Admin Authentication
-const isAdminAuthenticated = (req, res, next) => {
-    if (req.session && req.session.isAdmin) { // Ensure you set req.session.isAdmin = true upon successful admin login
-        next();
-    } else {
-        // Redirect to admin login if not authenticated
-        res.redirect('/admin/login');
-    }
-};
-
-// Helper to escape user input for safe RegExp matching
-const escapeRegex = (str) => {
-  return typeof str === 'string' ? str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
-};
-
-const { uploadProducts } = require("../../config/upload.config");
-
-/* Multer configuration for dynamic file replacement on product edit */
-function multerAnyReplace(req, res, next) {
-  const flds = [{ name: "files", maxCount: 20 }]; // For new files being added
-  // Dynamically add replace_0 ... replace_19 to accept single files for replacement
-  for (let i = 0; i < 20; i++) {
-    flds.push({ name: `replace_${i}`, maxCount: 1 });
-  }
-  // Use the defined 'storageProducts' for handling file uploads
-  uploadProducts.fields(flds)(req, res, next); // Correctly call multer with fields and storage
-}
+router.param("id", (req, res, next, id) => {
+  if (!validId(id)) return res.status(404).send("Record not found.");
+  next();
+});
 
 // --- ADMIN ROUTES ---
 
 // Dashboard
 router.get("/admin/dashboard", isAdminAuthenticated, async (req, res) => {
   try {
-    const products = await Product.find(); // Fetching all products for dashboard overview
+    const productCount = await Product.countDocuments();
 
     // Pagination parameters for recent orders on dashboard
-    const page = parseInt(req.query.page) || 1;
+    const page = Math.max(1, parseInt(req.query.page) || 1);
     const limit = 5; // Items per page
     const skip = (page - 1) * limit;
 
@@ -93,20 +69,19 @@ router.get("/admin/dashboard", isAdminAuthenticated, async (req, res) => {
       };
     });
 
-    const revenueAgg = await Order.aggregate([
+    const [sales] = await Order.aggregate([
       { $match: { status: { $ne: "Cancelled" } } },
-      { $group: { _id: null, total: { $sum: "$total" } } }
+      { $group: { _id: null, total: { $sum: "$total" } } },
     ]);
-    const totalRevenue = revenueAgg[0]?.total || 0;
+    const totalRevenue = sales?.total || 0;
 
-    const totalCustomers = await User.countDocuments();
     const completedOrdersCount = await Order.countDocuments({ status: "Delivered" }); // Use "Delivered" as final state
     const completedPercentage =
       totalOrders > 0 ? Math.round((completedOrdersCount / totalOrders) * 100) : 0;
 
     res.render("pages/Admin_Pages/dashboard", {
       layout: "admin-layout.ejs",
-      products, // Pass products for product count or other stats if needed
+      productCount,
       orders: sanitizedOrders,
       pagination: {
         page,
@@ -120,11 +95,11 @@ router.get("/admin/dashboard", isAdminAuthenticated, async (req, res) => {
         totalRevenue,
         totalOrders,
         completedPercentage,
-        totalCustomers,
+        totalCustomers: await User.countDocuments(),
       },
     });
   } catch (error) {
-    console.error("Dashboard Error:", error);
+    console.error("Dashboard Error:", error.name);
     res.status(500).send("Error loading dashboard");
   }
 });
@@ -138,8 +113,8 @@ router.get("/admin/analytics", isAdminAuthenticated, (req, res) => {
 router.get("/admin/api/analytics", isAdminAuthenticated, async (req, res) => {
   try {
     const sixMonthsAgo = new Date();
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
     sixMonthsAgo.setDate(1);
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
     sixMonthsAgo.setHours(0, 0, 0, 0);
 
     // 1. Sales Performance (Last 6 months)
@@ -224,6 +199,7 @@ router.get("/admin/api/analytics", isAdminAuthenticated, async (req, res) => {
 
     for (let i = 5; i >= 0; i--) {
       const d = new Date();
+      d.setDate(1);
       d.setMonth(d.getMonth() - i);
       const label = d.toLocaleString('en-US', { month: 'short' });
       labels.push(label);
@@ -259,7 +235,7 @@ router.get("/admin/api/analytics", isAdminAuthenticated, async (req, res) => {
     });
 
   } catch (error) {
-    console.error("API Analytics Error:", error);
+    console.error("API Analytics Error:", error.name);
     res.status(500).json({ error: "Failed to gather analytics data" });
   }
 });
@@ -267,22 +243,23 @@ router.get("/admin/api/analytics", isAdminAuthenticated, async (req, res) => {
 // --- ADMIN PRODUCTS MANAGEMENT ---
 
 /* GET all products with sort / filter / search */
-router.get("/admin/products", isAdminAuthenticated, async (req, res) => {
+router.get("/admin/products", isAdminAuthenticated, async (req, res, next) => {
   try {
-    const page = Math.max(parseInt(req.query.page) || 1, 1);
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const limit = 10;
     const skip = (page - 1) * limit;
 
     const sortDir = req.query.sort === "desc" ? -1 : 1;
     const categoryId = req.query.category;
     const searchStr = req.query.search;
-
-    let q = {}; // Build query object
-    if (categoryId && mongoose.Types.ObjectId.isValid(categoryId)) {
-      q.category = categoryId;
+    if ((categoryId && !validId(categoryId)) ||
+        (searchStr && (typeof searchStr !== "string" || searchStr.length > 100))) {
+      return res.status(400).send("Invalid product filters.");
     }
-    if (searchStr && typeof searchStr === "string" && searchStr.trim()) {
-      const rx = new RegExp(escapeRegex(searchStr.trim()), "i");
+    let q = {}; // Build query object
+    if (categoryId) q.category = categoryId;
+    if (searchStr) {
+      const rx = literalSearch(searchStr);
       q.$or = [
         { title: rx },
         { description: rx },
@@ -293,7 +270,7 @@ router.get("/admin/products", isAdminAuthenticated, async (req, res) => {
     const [products, total] = await Promise.all([
       Product.find(q)
         .populate("category")
-        .sort({ price: sortDir })
+        .sort({ price: sortDir }) // Sorting by price as per your original code
         .skip(skip)
         .limit(limit),
       Product.countDocuments(q),
@@ -318,10 +295,7 @@ router.get("/admin/products", isAdminAuthenticated, async (req, res) => {
       currentSort: req.query.sort,
       search: searchStr,
     });
-  } catch (error) {
-    console.error("Error fetching admin products:", error);
-    res.status(500).send("Error loading products page. Please try again.");
-  }
+  } catch (err) { next(err); }
 });
 
 /* GET create product form */
@@ -333,57 +307,69 @@ router.get("/admin/products/create", isAdminAuthenticated, async (req, res) => {
       categories,
     });
   } catch (err) {
-    console.error(err);
+    console.error("Database operation failed", err.name);
     res.status(500).send("Error loading create product form");
   }
 });
 
-/* POST create product action */
-router.post(
-  "/admin/products/create",
-  isAdminAuthenticated,
-  uploadProducts.array("files", 20), // Use uploadProducts here
-  doubleCsrfProtection,
-  async (req, res) => {
-    try {
-      const { title, description, price, inStock, category, isFeatured, subcategories, sizes } = req.body;
+function asList(value) {
+  return value === undefined ? [] : [].concat(value);
+}
 
-      const product = new Product({
-        title,
-        description,
-        price: Number(price),
-        inStock: parseInt(inStock, 10),
-        category,
-        isFeatured: !!isFeatured, // Convert to boolean
-        subcategories: Array.isArray(subcategories)
-          ? subcategories
-          : subcategories
-          ? subcategories.split(',').map(s => s.trim()) // Handle comma-separated string
-          : [],
-        sizes: Array.isArray(sizes)
-          ? sizes
-          : sizes
-          ? sizes.split(',').map(s => s.trim()).filter(Boolean)
-          : [],
-        images: req.files ? req.files.map((f) => (f.path && f.path.startsWith("http")) ? f.path : f.filename) : [],
-      });
-
-      await product.save();
-      res.redirect("/admin/products");
-    } catch (err) {
-      console.error("Error creating product:", err);
-      res.status(500).send("Error creating product: " + err.message);
+async function saveProduct(req, res, next) {
+  try {
+    const product = req.params.id ? await Product.findById(req.params.id) : new Product();
+    if (!product) return res.status(404).send("Product not found.");
+    const { title, description, price, inStock, category, isFeatured } = req.body;
+    const subs = asList(req.body.subcategories);
+    const extra = asList(req.body.newSubcategories);
+    const sizes = [...new Set(asList(req.body.sizes).flatMap(value =>
+      typeof value === "string" ? value.split(",").map(s => s.trim()).filter(Boolean) : [null]))];
+    if (sizes.length > 50 || sizes.some(size => !size || size.length > 64)) {
+      return res.status(400).send("Please check the product sizes.");
     }
-  }
-);
+    if (req.body.sizes !== undefined) product.sizes = sizes;
+    if (typeof title !== "string" || !title.trim() || title.length > 100 ||
+        typeof description !== "string" || !description.trim() || !validId(category) ||
+        typeof price !== "string" || !/^\d{1,10}(?:\.\d{1,2})?$/.test(price) ||
+        typeof inStock !== "string" || !/^\d{1,9}$/.test(inStock) ||
+        subs.length > 1 || [...subs, ...extra].some(v => typeof v !== "string" || !v.trim() || v.length > 100)) {
+      return res.status(400).send("Please check product details, stock, price and category.");
+    }
+    const cat = await Category.findById(category);
+    if (!cat) return res.status(400).send("Please select an existing category.");
+    const remove = asList(req.body.removeImages);
+    const images = product.images.map(image => remove.includes(image) ? null : image);
+    const replacements = req.images.filter(file => file.name !== "files");
+    const additions = req.images.filter(file => file.name === "files");
+    if (new Set(replacements.map(file => file.name)).size !== replacements.length ||
+        replacements.some(file => !images[Number(file.name.slice(8))]) ||
+        images.filter(Boolean).length + additions.length > 20) {
+      return res.status(400).send("Check the image selections. A product can have up to 20 images.");
+    }
+    Object.assign(product, { title, description, price: Number(price), inStock: Number(inStock),
+      category, subcategories: subs, isFeatured: Boolean(isFeatured) });
+    await product.validate();
+    // Preserve the original indices until all replacements have been applied.
+    for (const image of replacements) images[Number(image.name.slice(8))] = await saveProductImage(image);
+    for (const image of additions) images.push(await saveProductImage(image));
+    product.images = images.filter(Boolean);
+    if (extra.length) {
+      cat.subcategories.addToSet(...extra);
+      await cat.save();
+    }
+    await product.save();
+    res.redirect("/admin/products");
+  } catch (err) { next(err); }
+}
+
+router.post("/admin/products/create", isAdminAuthenticated, parseImages("product"), saveProduct);
+router.post("/admin/products/edit/:id", isAdminAuthenticated, parseImages("product"), saveProduct);
 
 /* GET edit product form */
 router.get("/admin/products/edit/:id", isAdminAuthenticated, async (req, res) => {
   try {
-    const pid = req.params.id;
-    let product = mongoose.Types.ObjectId.isValid(pid)
-      ? await Product.findById(pid).populate("category")
-      : await Product.findOne({ title: pid }).populate("category"); // Allows editing by ID or title
+    const product = await Product.findById(req.params.id).populate("category");
 
     if (!product) return res.status(404).send("Product not found");
 
@@ -394,142 +380,19 @@ router.get("/admin/products/edit/:id", isAdminAuthenticated, async (req, res) =>
       categories,
     });
   } catch (err) {
-    console.error(err);
+    console.error("Database operation failed", err.name);
     res.status(500).send("Error loading product edit form");
   }
 });
 
-/* POST edit product action */
-router.post("/admin/products/edit/:id", isAdminAuthenticated, multerAnyReplace, doubleCsrfProtection, async (req, res) => {
+router.post("/admin/products/delete/:id", isAdminAuthenticated, async (req, res, next) => {
   try {
-    const product = await Product.findById(req.params.id);
-    if (!product) return res.status(404).send("Product not found");
-
-    /* Update basic fields */
-    product.title = req.body.title;
-    product.description = req.body.description;
-    product.price = Number(req.body.price);
-    product.inStock = parseInt(req.body.inStock, 10);
-    product.category = req.body.category;
-    product.isFeatured = !!req.body.isFeatured; // Convert to boolean
-    if (req.body.sizes !== undefined) {
-      product.sizes = Array.isArray(req.body.sizes)
-        ? req.body.sizes
-        : typeof req.body.sizes === 'string'
-        ? req.body.sizes.split(',').map(s => s.trim()).filter(Boolean)
-        : [];
-    }
-
-    let currentImages = [...product.images]; // Get existing images
-
-    /* Handle REMOVE check-boxes: filter out images whose filenames are in req.body.removeImages */
-    if (req.body.removeImages) {
-      const removedImageFilenames = Array.isArray(req.body.removeImages)
-        ? req.body.removeImages
-        : [req.body.removeImages]; // Ensure it's an array
-
-      currentImages = currentImages.filter(img => {
-          const shouldRemove = removedImageFilenames.includes(img);
-          if (shouldRemove) {
-              if (img && !img.startsWith("http")) {
-                  // Delete file from disk
-                  const imagePath = path.join(__dirname, "..", "..", "uploads", img);
-                  if (fs.existsSync(imagePath)) {
-                      fs.unlinkSync(imagePath);
-                      console.log(`Deleted old image: ${imagePath}`);
-                  }
-              }
-          }
-          return !shouldRemove;
-      });
-    }
-
-    /* Handle per-slot REPLACE: update image at specific index */
-    Object.keys(req.files || {}).forEach((fld) => {
-      if (fld.startsWith("replace_")) {
-        const idx = Number(fld.split("_")[1]); // Extract index (e.g., replace_0 => 0)
-        const newFile = req.files[fld][0]; // Get the new uploaded file
-
-        if (product.images[idx]) { // If there was an old image at this slot
-          if (product.images[idx] && !product.images[idx].startsWith("http")) {
-            // Delete old image file from disk
-            const oldImagePath = path.join(__dirname, "..", "..", "uploads", product.images[idx]);
-            if (fs.existsSync(oldImagePath)) {
-                fs.unlinkSync(oldImagePath);
-                console.log(`Replaced and deleted old image: ${oldImagePath}`);
-            }
-          }
-        }
-        currentImages[idx] = (newFile.path && newFile.path.startsWith("http")) ? newFile.path : newFile.filename; // Update with new URL or filename
-      }
-    });
-
-    /* Handle NEW files (field = files[]) */
-    if (req.files && req.files["files"]) {
-      currentImages.push(...req.files["files"].map((f) => (f.path && f.path.startsWith("http")) ? f.path : f.filename));
-    }
-    
-    // Ensure the product.images array is updated with the modified list
-    product.images = currentImages.filter(img => img); // Filter out any null/undefined entries if any slot was emptied but not replaced
-
-    /* Handle subcategories */
-    if (req.body.subcategories) {
-      product.subcategories = Array.isArray(req.body.subcategories)
-        ? req.body.subcategories
-        : [req.body.subcategories]; // Convert single string to array
-    } else {
-        product.subcategories = []; // Clear if no subcategories provided
-    }
-
-    // Save new subcats into category doc (if applicable, your original logic for this)
-    if (req.body.newSubcategories) {
-      const cat = await Category.findById(product.category);
-      if (cat) {
-        const extra = Array.isArray(req.body.newSubcategories)
-          ? req.body.newSubcategories
-          : [req.body.newSubcategories];
-        cat.subcategories.push(...extra.filter(sub => !cat.subcategories.includes(sub))); // Add only unique new ones
-        await cat.save();
-      }
-    }
-
-    await product.save();
+    // Retain images referenced by order history.
+    const product = await Product.findByIdAndDelete(req.params.id);
+    if (!product) return res.status(404).send("Product not found.");
     res.redirect("/admin/products");
-  } catch (err) {
-    console.error("Error updating product:", err);
-    res.status(500).send("Error updating product: " + err.message);
-  }
+  } catch (err) { next(err); }
 });
-
-/* DELETE product */
-const deleteProductHandler = async (req, res) => {
-  try {
-    const pid = req.params.id;
-    const product = mongoose.Types.ObjectId.isValid(pid)
-      ? await Product.findByIdAndDelete(pid)
-      : await Product.findOneAndDelete({ title: pid }); // Allows deleting by ID or title
-
-    if (!product) return res.status(404).send("Product not found");
-
-    // Delete associated image files from disk
-    if (product.images && product.images.length > 0) {
-      product.images.forEach(image => {
-        if (image && !image.startsWith("http")) {
-          const imagePath = path.join(__dirname, "..", "..", "uploads", image);
-          if (fs.existsSync(imagePath)) {
-            fs.unlinkSync(imagePath);
-            console.log(`Deleted product image: ${imagePath}`);
-          }
-        }
-      });
-    }
-    res.redirect("/admin/products");
-  } catch (err) {
-    console.error("Error deleting product:", err);
-    res.status(500).send("Error deleting product: " + err.message);
-  }
-};
-router.post("/admin/products/delete/:id", isAdminAuthenticated, deleteProductHandler);
 
 // --- ADMIN CATEGORIES MANAGEMENT ---
 
@@ -541,7 +404,7 @@ router.get("/admin/categories", isAdminAuthenticated, async (req, res) => {
       categories,
     });
   } catch (error) {
-    console.error("Error fetching categories:", error);
+    console.error("Error fetching categories:", error.name);
     res.status(500).send("Error loading categories page.");
   }
 });
@@ -554,55 +417,42 @@ router.get("/admin/categories/create", isAdminAuthenticated, (req, res) => {
 
 router.post("/admin/categories/create", isAdminAuthenticated, async (req, res) => {
   try {
-    let category = new Category(req.body); // Expects req.body to have 'name' and 'subcategories'
+    const { categoryName, subcategories } = req.body;
+    const category = new Category({ categoryName, subcategories: asList(subcategories).filter(Boolean) });
     await category.save();
     res.redirect("/admin/categories");
   } catch (error) {
-    console.error("Error creating category:", error);
-    res.status(500).send("Error creating category: " + error.message);
+    console.error("Error creating category:", error.name);
+    res.status(500).send("Error creating category.");
   }
 });
 
-const deleteCategoryHandler = async (req, res) => {
+router.post("/admin/categories/delete/:id", isAdminAuthenticated, async (req, res) => {
   try {
-    const categoryId = req.params.id;
-    if (!mongoose.Types.ObjectId.isValid(categoryId)) {
-      return res.status(400).send("Invalid category ID");
+    if (await Product.exists({ category: req.params.id })) {
+      return res.status(409).send("Move the products in this category before deleting it.");
     }
-
-    // Prevent orphan products
-    const productCount = await Product.countDocuments({ category: categoryId });
-    if (productCount > 0) {
-      return res.status(400).send(
-        `Cannot delete category. There are ${productCount} product(s) assigned to this category. Please reassign or delete those products first.`
-      );
-    }
-
-    await Category.findByIdAndDelete(categoryId);
+    await Category.findByIdAndDelete(req.params.id);
     return res.redirect("/admin/categories");
   } catch (error) {
-    console.error("Error deleting category:", error);
-    res.status(500).send("Error deleting category: " + error.message);
+    console.error("Error deleting category:", error.name);
+    res.status(500).send("Error deleting category.");
   }
-};
-router.post("/admin/categories/delete/:id", isAdminAuthenticated, deleteCategoryHandler);
+});
 
 router.get("/admin/categories/edit/:id", isAdminAuthenticated, async (req, res) => {
   try {
-    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      return res.status(404).send("Category not found");
-    }
     let category = await Category.findById(req.params.id);
     if (!category) {
       return res.status(404).send("Category not found");
     }
-    res.render("pages/Admin_Pages/editCategory", {
+    res.render("pages/Admin_Pages/editCategory", { // Assuming your EJS file is edit-category.ejs
       layout: "admin-layout.ejs",
       category,
     });
   } catch (error) {
-    console.error("Edit Category Error:", error);
-    res.status(500).send("Error loading category: " + error.message);
+    console.error("Edit Category Error:", error.name);
+    res.status(500).send("Error loading category.");
   }
 });
 
@@ -630,15 +480,15 @@ router.post("/admin/categories/edit/:id", isAdminAuthenticated, async (req, res)
     await category.save();
     return res.redirect("/admin/categories");
   } catch (error) {
-    console.error("Update Category Error:", error);
-    res.status(500).send("Error updating category: " + error.message);
+    console.error("Update Category Error:", error.name);
+    res.status(500).send("Error updating category.");
   }
 });
 
 // --- ADMIN AUTHENTICATION (Login/Register) ---
 
 router.get("/admin/login", (req, res) => {
-  res.render("pages/Admin_Pages/admin-login", { layout: false, error: null });
+  res.render("pages/Admin_Pages/admin-login", { layout: false });
 });
 
 // Rate limiting for admin authentication
@@ -650,7 +500,7 @@ const adminAuthLimiter = rateLimit({
   legacyHeaders: false,
 });
 
-router.post("/admin/login", adminAuthLimiter, validateStringFields(["username", "password"]), async (req, res) => {
+router.post("/admin/login", adminAuthLimiter, validateStringFields(["username", "password"]), async (req, res, next) => {
   const { username, password } = req.body;
   try {
     const admin = await Admin.findOne({ username });
@@ -661,20 +511,16 @@ router.post("/admin/login", adminAuthLimiter, validateStringFields(["username", 
     if (!isMatch) {
       return res.status(400).render("pages/Admin_Pages/admin-login", { layout: false, error: "Invalid username or password!" });
     }
-    req.session.isAdmin = true; // Set session variable for admin
-    res.redirect("/admin/dashboard");
+    signIn(req, res, next, admin._id, true);
   } catch (error) {
-    console.error("Admin Login Error:", error);
-    res.status(500).render("pages/Admin_Pages/admin-login", { layout: false, error: "An error occurred. Please try again." });
+    console.error("Admin Login Error:", error.name);
+    res.status(500).send("Error logging in admin!");
   }
 });
 
 router.get("/admin/register", (req, res) => {
-  const { secret } = req.query;
-  if (!process.env.ADMIN_REGISTRATION_SECRET || secret !== process.env.ADMIN_REGISTRATION_SECRET) {
-    return res.status(403).send("Admin registration is disabled or secret is incorrect!");
-  }
-  res.render("pages/Admin_Pages/admin-register", { layout: false, secret });
+  if (!process.env.ADMIN_REGISTRATION_SECRET) return res.sendStatus(403);
+  res.render("pages/Admin_Pages/admin-register", { layout: false });
 });
 
 router.post("/admin/register", adminAuthLimiter, validateStringFields(["username", "password", "secret"]), async (req, res) => {
@@ -682,6 +528,9 @@ router.post("/admin/register", adminAuthLimiter, validateStringFields(["username
   try {
     if (!process.env.ADMIN_REGISTRATION_SECRET || secret !== process.env.ADMIN_REGISTRATION_SECRET) {
       return res.status(403).send("Admin registration is disabled or secret is incorrect!");
+    }
+    if (!passwordAllowed(password) || username.length > 100) {
+      return res.status(400).send("Check your username and use at least 8 password characters (maximum 72 bytes).");
     }
     const existingAdmin = await Admin.findOne({ username });
     if (existingAdmin) {
@@ -692,7 +541,7 @@ router.post("/admin/register", adminAuthLimiter, validateStringFields(["username
     await newAdmin.save();
     res.redirect("/admin/login");
   } catch (error) {
-    console.error("Admin Registration Error:", error);
+    console.error("Admin Registration Error:", error.name);
     res.status(500).send("Error registering admin!");
   }
 });
@@ -703,7 +552,7 @@ router.post("/admin/register", adminAuthLimiter, validateStringFields(["username
 // GET all orders for admin view
 router.get("/admin/orders", isAdminAuthenticated, async (req, res) => {
     try {
-        const page = parseInt(req.query.page) || 1;
+        const page = Math.max(1, parseInt(req.query.page) || 1);
         const limit = 10; // Number of orders per page
         const skip = (page - 1) * limit;
 
@@ -725,7 +574,8 @@ router.get("/admin/orders", isAdminAuthenticated, async (req, res) => {
             total: order.total || 0,
             status: order.status,
             paymentMethod: order.paymentMethod,
-            paymentScreenshot: order.paymentScreenshot, // Full path stored by Multer
+            paymentScreenshot: Boolean(order.paymentScreenshot),
+            items: order.items || [],
             deliveryMethod: order.deliveryMethod,
             orderDate: order.orderDate,
             shippingAddress: {
@@ -746,36 +596,49 @@ router.get("/admin/orders", isAdminAuthenticated, async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Error fetching admin orders:", error);
+        console.error("Error fetching admin orders:", error.name);
         res.status(500).send("Error loading admin orders page.");
     }
 });
 
-// POST to update order status
-router.post("/admin/orders/:id/update-status", isAdminAuthenticated, async (req, res) => {
-    try {
-        const orderId = req.params.id;
-        const { status } = req.body;
+router.get("/admin/orders/:id/receipt", isAdminAuthenticated, async (req, res, next) => {
+  try {
+    const order = await Order.findById(req.params.id).select("paymentScreenshot receiptData");
+    await sendReceipt(order, res);
+  } catch (error) { next(error); }
+});
 
-        const order = await Order.findById(orderId);
-        if (!order) {
-            return res.status(404).json({ error: "Order not found." });
+router.post("/admin/orders/:id/update-status", isAdminAuthenticated, async (req, res, next) => {
+  const { status } = req.body;
+  if (!Order.schema.path("status").enumValues.includes(status)) {
+    return res.status(400).json({ error: "Invalid order status." });
+  }
+  try {
+    const result = await mongoose.connection.transaction(async session => {
+      const order = await Order.findById(req.params.id).session(session);
+      if (!order) return { code: 404, error: "Order not found." };
+      if (order.status === status) return {};
+      if (["Delivered", "Cancelled"].includes(order.status)) {
+        return { code: 409, error: "This order has already been closed." };
+      }
+      if (order.paymentMethod === "EasyPaisa" && !["Pending", "Cancelled"].includes(status)) {
+        if (!order.paymentScreenshot) return { code: 400, error: "Payment screenshot missing." };
+        if (order.status === "Pending" && status !== "Confirmed") {
+          return { code: 409, error: "Verify payment and confirm the order first." };
         }
-
-        // Validation for EasyPaisa and screenshot
-        if ((status === 'Confirmed' || status === 'Delivered') && order.paymentMethod === 'EasyPaisa' && !order.paymentScreenshot) {
-            return res.status(400).json({ error: "Cannot confirm or deliver EasyPaisa order without a payment screenshot." });
+      }
+      if (status === "Cancelled") {
+        for (const line of order.items) {
+          await Product.updateOne({ _id: line.productId }, { $inc: { inStock: line.quantity } }, { session });
         }
-
-        order.status = status;
-        await order.save();
-
-        res.status(200).json({ success: true, message: "Order status updated.", newStatus: status });
-
-    } catch (error) {
-        console.error("Error updating order status:", error);
-        res.status(500).json({ error: "Failed to update order status." });
-    }
+      }
+      order.status = status;
+      await order.save({ session });
+      return {};
+    });
+    if (result.error) return res.status(result.code).json({ error: result.error });
+    res.json({ success: true, newStatus: status });
+  } catch (err) { next(err); }
 });
 
 // --- NEW ADMIN CUSTOMER MANAGEMENT ROUTES ---
@@ -783,36 +646,37 @@ router.post("/admin/orders/:id/update-status", isAdminAuthenticated, async (req,
 // GET all customers for admin view
 router.get("/admin/customers", isAdminAuthenticated, async (req, res) => {
     try {
-        const page = parseInt(req.query.page) || 1;
+        const page = Math.max(1, parseInt(req.query.page) || 1);
         const limit = 10; // Customers per page
         const skip = (page - 1) * limit;
 
-        // Fetch users and their order counts (paginated before lookup for high performance)
+        // Fetch users and their order counts
         const [customers, totalCustomers] = await Promise.all([
             User.aggregate([
-                { $sort: { createdAt: -1 } },
-                { $skip: skip },
-                { $limit: limit },
                 {
                     $lookup: {
-                        from: 'orders',
+                        from: 'orders', // The collection name for Order model (usually pluralized lowercase)
                         localField: '_id',
                         foreignField: 'userId',
+                        pipeline: [{ $project: { _id: 1 } }],
                         as: 'orders'
                     }
                 },
                 {
                     $addFields: {
-                        orderCount: { $size: '$orders' }
+                        orderCount: { $size: '$orders' } // Count orders for each user
                     }
                 },
                 {
                     $project: {
-                        password: 0,
-                        orders: 0
+                        password: 0, // Exclude sensitive info
+                        orders: 0 // Exclude the orders array itself to keep response lighter
                     }
                 }
-            ]),
+            ])
+            .sort({ createdAt: -1 }) // Sort by newest registered
+            .skip(skip)
+            .limit(limit),
             User.countDocuments()
         ]);
 
@@ -830,7 +694,7 @@ router.get("/admin/customers", isAdminAuthenticated, async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Error fetching admin customers:", error);
+        console.error("Error fetching admin customers:", error.name);
         res.status(500).send("Error loading admin customers page.");
     }
 });
@@ -840,7 +704,7 @@ router.get("/admin/customers/:id/orders", isAdminAuthenticated, async (req, res)
     try {
         const customerId = req.params.id;
 
-        const customer = await User.findById(customerId).lean();
+        const customer = await User.findById(customerId).select("-password").lean();
         if (!customer) {
             return res.status(404).send("Customer not found.");
         }
@@ -856,7 +720,7 @@ router.get("/admin/customers/:id/orders", isAdminAuthenticated, async (req, res)
         });
 
     } catch (error) {
-        console.error("Error fetching customer orders history:", error);
+        console.error("Error fetching customer orders history:", error.name);
         res.status(500).send("Error loading customer order history.");
     }
 });
@@ -868,219 +732,58 @@ router.get("/track-order", (req, res) => {
     res.render("pages/Main_Site_pages/track-order", { layout: "layout.ejs" });
 });
 
-// API to track order by readable ID
-router.post("/api/track-order", async (req, res) => {
-    try {
-        const { readableOrderId } = req.body;
-        if (!readableOrderId || typeof readableOrderId !== 'string') {
-            return res.status(400).json({ error: "Valid Order ID is required." });
-        }
-        const rawId = readableOrderId.trim();
-        const cleanId = rawId.replace(/^#/, "").trim();
-
-        if (!cleanId) {
-            return res.status(400).json({ error: "Valid Order ID is required." });
-        }
-
-        const queryConditions = [
-            { readableOrderId: new RegExp(`^${escapeRegex(cleanId)}$`, "i") }
-        ];
-
-        if (mongoose.Types.ObjectId.isValid(cleanId)) {
-            queryConditions.push({ _id: new mongoose.Types.ObjectId(cleanId) });
-        }
-
-        const order = await Order.findOne({ $or: queryConditions }).lean();
-
-        if (!order) {
-            return res.status(404).json({ error: "No order found with that ID." });
-        }
-
-        // Mask sensitive customer information for public tracking
-        const maskedOrder = {
-            readableOrderId: order.readableOrderId,
-            status: order.status,
-            orderDate: order.orderDate,
-            deliveryMethod: order.deliveryMethod,
-            subtotal: order.subtotal,
-            shippingCharge: order.shippingCharge,
-            total: order.total,
-            items: (order.items || []).map(item => ({
-                title: item.title,
-                price: item.price,
-                quantity: item.quantity,
-                picture: item.picture
-            })),
-            shippingAddress: {
-                name: order.shippingAddress && order.shippingAddress.name ? order.shippingAddress.name.replace(/^(.)(.*)(.)$/, (m, a, b, c) => a + "*".repeat(b.length) + c) : "N/A",
-                addressLine1: "Masked for Privacy",
-                addressLine2: order.shippingAddress && order.shippingAddress.addressLine2 ? "Masked" : "",
-                city: order.shippingAddress ? order.shippingAddress.city : "",
-                state: order.shippingAddress ? order.shippingAddress.state : "",
-                zipCode: "****",
-                country: order.shippingAddress ? order.shippingAddress.country : "Pakistan",
-                phone: order.shippingAddress && order.shippingAddress.phone ? order.shippingAddress.phone.replace(/.(?=.{4})/g, "*") : "N/A"
-            }
-        };
-
-        res.status(200).json({ success: true, order: maskedOrder });
-
-    } catch (error) {
-        console.error("Error tracking order:", error);
-        res.status(500).json({ error: "An error occurred while tracking your order." });
-    }
+const trackingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, max: 30, standardHeaders: true, legacyHeaders: false,
+  message: { error: "Please wait before tracking again." },
 });
 
-// GET secondpage (main product listing for users)
-router.get("/secondpage", async (req, res) => {
+// Public tracking shows fulfillment progress. Full order details require owner sign-in.
+router.post("/api/track-order", trackingLimiter, async (req, res, next) => {
   try {
-    const { category, subcategory, search, sort } = req.query;
-
-    let conditions = [];
-
-    if (search && search.trim() !== "") {
-      const searchTerm = search.trim();
-      const searchRegex = new RegExp(escapeRegex(searchTerm), "i");
-
-      // Find any Category documents whose categoryName matches searchRegex
-      const matchingCategories = await Category.find({
-        categoryName: searchRegex,
-      }).select("_id");
-      const matchingCategoryIds = matchingCategories.map((c) => c._id);
-
-      const searchOr = [
-        { title: searchRegex },
-        { description: searchRegex },
-        { subcategories: searchRegex },
-      ];
-
-      if (matchingCategoryIds.length > 0) {
-        searchOr.push({ category: { $in: matchingCategoryIds } });
-      }
-
-      conditions.push({ $or: searchOr });
+    const raw = req.body.readableOrderId;
+    const id = typeof raw === "string" ? raw.trim().replace(/^#/, "").trim() : "";
+    if (typeof id !== "string" || !/^(?:[A-Z0-9]{10}|[0-9A-F]{16})$/i.test(id.trim())) {
+      return res.status(400).json({ error: "Enter a valid order ID." });
     }
-
-    if (category && category !== "") {
-      let catPattern = `^${escapeRegex(category)}$`;
-      if (/^un-?stitched$/i.test(category)) {
-        catPattern = "^un-?stitched$";
-      } else if (/^ready[ -]?to[ -]?wear$/i.test(category)) {
-        catPattern = "^ready[ -]?to[ -]?wear$";
-      }
-
-      const foundCategory = await Category.findOne({
-        categoryName: { $regex: new RegExp(catPattern, "i") },
-      });
-
-      if (foundCategory) {
-        conditions.push({ category: foundCategory._id });
-      } else {
-        conditions.push({ category: null });
-      }
-    }
-
-    if (subcategory && subcategory !== "") {
-      conditions.push({ subcategories: { $regex: new RegExp(escapeRegex(subcategory), "i") } });
-    }
-
-    let query = conditions.length > 0 ? { $and: conditions } : {};
-
-    let sortObj = {};
-    switch (sort) {
-      case "price_asc":
-        sortObj = { price: 1 };
-        break;
-      case "price_desc":
-        sortObj = { price: -1 };
-        break;
-      case "newest":
-      default:
-        sortObj = { createdAt: -1 };
-        break;
-    }
-
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = 12;
-    const skip = (page - 1) * limit;
-
-    const totalProducts = await Product.countDocuments(query);
-    const totalPages = Math.ceil(totalProducts / limit) || 1;
-
-    const products = await Product.find(query)
-      .sort(sortObj)
-      .skip(skip)
-      .limit(limit);
-
-    res.render("pages/Main_Site_pages/secondpage", {
-      products,
-      category: category || "",
-      subcategory: subcategory || "",
-      search: search ? search.trim() : "",
-      sort: sort || "newest",
-      currentPage: page,
-      totalPages,
-      totalProducts,
-    });
-  } catch (error) {
-    console.error("Error fetching products for secondpage:", error);
-    res.status(500).send("Error loading products. Please try again later.");
-  }
+    const order = await Order.findOne({ readableOrderId: id.trim().toUpperCase() })
+      .select("readableOrderId status orderDate -_id").lean();
+    if (!order) return res.status(404).json({ error: "Order not found." });
+    const { readableOrderId, status, orderDate } = order;
+    res.json({ success: true, order: { readableOrderId, status, orderDate } });
+  } catch (err) { next(err); }
 });
 
-// API to fetch products (e.g., for client-side filtering)
-router.get("/api/products", async (req, res) => {
+router.get(["/secondpage", "/api/products"], async (req, res, next) => {
   try {
-    const { category, subcategory, sort } = req.query;
-    let query = {};
-
+    const { category = "", subcategory = "", sort = "newest", search = "" } = req.query;
+    if ([category, subcategory, search, sort].some(v => typeof v !== "string" || v.length > 100)) {
+      return res.status(400).json({ error: "Invalid product filters." });
+    }
+    const query = {};
     if (category) {
-      let catPattern = `^${escapeRegex(category)}$`;
-      if (/^un-?stitched$/i.test(category)) {
-        catPattern = "^un-?stitched$";
-      } else if (/^ready[ -]?to[ -]?wear$/i.test(category)) {
-        catPattern = "^ready[ -]?to[ -]?wear$";
-      }
-
-      const categoryDoc = await Category.findOne({
-        categoryName: { $regex: new RegExp(catPattern, "i") },
-      });
-
-      if (categoryDoc) {
-        query.category = categoryDoc._id;
-      } else {
-        return res.json({ products: [] }); // No category found, return empty
-      }
+      const categoryName = /^un-?stitched$/i.test(category) ? /^un-?stitched$/i :
+        /^ready[ -]?to[ -]?wear$/i.test(category) ? /^ready[ -]?to[ -]?wear$/i : literalSearch(category, true);
+      const found = await Category.findOne({ categoryName });
+      query.category = found?._id || { $in: [] };
     }
-
-    if (subcategory) {
-      query.subcategories = { $regex: new RegExp(escapeRegex(subcategory), "i") };
+    if (subcategory) query.subcategories = literalSearch(subcategory);
+    if (search.trim()) {
+      const term = literalSearch(search.trim());
+      query.$or = [{ title: term }, { description: term }, { subcategories: term }];
+      const categories = await Category.find({ categoryName: term }).select("_id");
+      if (categories.length) query.$or.push({ category: { $in: categories.map(c => c._id) } });
     }
-
-    let sortObj = {};
-    switch (sort) {
-      case "price_asc":
-        sortObj = { price: 1 };
-        break;
-      case "price_desc":
-        sortObj = { price: -1 };
-        break;
-      case "newest":
-      default:
-        sortObj = { createdAt: -1 };
-        break;
-    }
-
-    const products = await Product.find(query)
-      .populate("category")
-      .sort(sortObj)
-      .lean(); // Use .lean() for API responses
-
-    res.json({ products });
-  } catch (error) {
-    console.error("Error fetching products API:", error);
-    res.status(500).json({ error: "Error fetching products." });
-  }
+    const sortBy = sort === "price_asc" ? { price: 1 } : sort === "price_desc" ? { price: -1 } : { createdAt: -1 };
+    const result = Product.find(query).sort({ ...sortBy, _id: 1 });
+    if (req.path.startsWith("/api/")) return res.json({ products: await result.populate("category").lean() });
+    const totalProducts = await Product.countDocuments(query);
+    const totalPages = Math.max(1, Math.ceil(totalProducts / 12));
+    const currentPage = Math.min(totalPages, Math.max(1, parseInt(req.query.page, 10) || 1));
+    res.render("pages/Main_Site_pages/secondpage", {
+      totalProducts, totalPages, currentPage, isNew: req.query.sort === "newest",
+      products: await result.skip((currentPage - 1) * 12).limit(12), category, subcategory, sort, search: search.trim(),
+    });
+  } catch (err) { next(err); }
 });
 
 // --- NEW ROUTE: PRODUCT DETAIL PAGE ---
@@ -1088,23 +791,11 @@ router.get("/product/:id", async (req, res) => {
     try {
         const productId = req.params.id;
 
-        if (!mongoose.Types.ObjectId.isValid(productId)) {
-            return res.status(404).render("pages/Main_Site_pages/error", {
-                title: "Product Not Found",
-                message: "The requested product does not exist or has been removed.",
-                layout: "layout.ejs"
-            });
-        }
-
         // Fetch the main product
         const product = await Product.findById(productId).lean();
 
         if (!product) {
-            return res.status(404).render("pages/Main_Site_pages/error", {
-                title: "Product Not Found",
-                message: "The requested product does not exist or has been removed.",
-                layout: "layout.ejs"
-            });
+            return res.status(404).send("Product not found.");
         }
 
         // Fetch similar products (e.g., from the same category, excluding the current product)
@@ -1122,37 +813,9 @@ router.get("/product/:id", async (req, res) => {
         });
 
     } catch (error) {
-        console.error("Error fetching product details:", error);
-        res.status(500).render("pages/Main_Site_pages/error", {
-            title: "Error Loading Product",
-            message: "An unexpected error occurred while loading this product. Please try again.",
-            layout: "layout.ejs"
-        });
+        console.error("Error fetching product details:", error.name);
+        res.status(500).send("Error loading product details. Please try again.");
     }
 });
-
-// Admin logout route — always clear the admin flag and regenerate the session
-// to prevent session-replay attacks regardless of whether a user session exists.
-router.get("/admin/logout", (req, res) => {
-  if (req.session) {
-    req.session.isAdmin = false;
-    // Regenerate the session to get a new session ID and invalidate the old one.
-    // If the user was also logged in as a customer, their userId is preserved in
-    // the new session so they remain authenticated on the storefront.
-    const preservedUserId = req.session.userId || null;
-    req.session.regenerate((err) => {
-      if (err) {
-        console.error("Error regenerating session on admin logout:", err);
-      }
-      if (preservedUserId) {
-        req.session.userId = preservedUserId;
-      }
-      res.redirect("/admin/login");
-    });
-    return;
-  }
-  res.redirect("/admin/login");
-});
-
 
 module.exports = router;

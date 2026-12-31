@@ -133,8 +133,8 @@
                             <%= new Date(order.orderDate).toLocaleDateString('en-PK', { year: 'numeric' , month: 'long'
                                 , day: 'numeric' , hour: '2-digit' , minute: '2-digit' }) %>
                         </p>
-                        <p><strong>Total:</strong> PKR <%= (order.total || 0).toFixed(2) %> (Subtotal: PKR <%=
-                                    (order.subtotal || 0).toFixed(2) %> + Shipping: PKR <%= (order.shippingCharge || 0).toFixed(2) %>)
+                        <p><strong>Total:</strong> PKR <%= order.total.toFixed(2) %> (Subtotal: PKR <%=
+                                    order.subtotal.toFixed(2) %> + Shipping: PKR <%= order.shippingCharge.toFixed(2) %>)
                         </p>
                         <h6>Shipping Address:</h6>
                         <p class="mb-2">
@@ -153,18 +153,9 @@
                             <% order.items.forEach(item=> { %>
                                 <li class="list-group-item d-flex justify-content-between align-items-center">
                                     <div class="d-flex align-items-center">
-                                        <% 
-                                            let itemPic = 'https://placehold.co/40x40/f0f0f0/333333?text=No+Img';
-                                            if (typeof item.picture === 'string' && item.picture) {
-                                                itemPic = item.picture.startsWith('http') ? item.picture : (item.picture.startsWith('/') ? item.picture : '/' + item.picture);
-                                            } else if (Array.isArray(item.picture) && item.picture.length > 0) {
-                                                itemPic = item.picture[0].startsWith('http') ? item.picture[0] : (item.picture[0].startsWith('/') ? item.picture[0] : '/' + item.picture[0]);
-                                            }
-                                        %>
-                                        <img src="<%= itemPic %>"
-                                            onerror="this.onerror=null;this.src='https://placehold.co/40x40/f0f0f0/333333?text=No+Img';"
+                                        <img src="<%= imageUrl(item.picture) %>"
                                             alt="<%= item.title %>" class="product-item-img me-2">
-                                        <%= item.title %> (x<%= item.quantity %>)
+                                        <%= item.title %><%= item.size ? " · " + item.size : "" %> (x<%= item.quantity %>)
                                     </div>
                                     <span>PKR <%= (item.price * item.quantity).toFixed(2) %></span>
                                 </li>
@@ -174,7 +165,7 @@
                             <%= order.paymentMethod %>
                                 <% if (order.paymentMethod==='EasyPaisa' && order.paymentScreenshot) { %>
                                     (<a href="#" class="view-screenshot-link"
-                                        data-screenshot-path="<%= order.paymentScreenshot %>">View Screenshot</a>)
+                                        data-screenshot-path="/admin/orders/<%= order._id %>/receipt">View Screenshot</a>)
                                     <% } %>
                         </p>
                     </div>
@@ -196,7 +187,7 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body text-center">
-                    <img id="modalScreenshotImage" src="" alt="Payment Screenshot" class="img-fluid rounded">
+                    <img id="modalScreenshotImage" alt="Payment Screenshot" class="img-fluid rounded">
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
@@ -205,7 +196,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="<%= nonce %>">
         document.addEventListener('DOMContentLoaded', () => {
             // Handle view screenshot link click
             document.querySelectorAll('.view-screenshot-link').forEach(link => {
@@ -213,7 +204,7 @@
                     e.preventDefault();
                     const screenshotPath = this.dataset.screenshotPath;
                     const modalImage = document.getElementById('modalScreenshotImage');
-                    modalImage.src = (screenshotPath && screenshotPath.startsWith('http')) ? screenshotPath : `/${screenshotPath}`;
+                    modalImage.src = screenshotPath;
                     const screenshotModal = new bootstrap.Modal(document.getElementById('screenshotModal'));
                     screenshotModal.show();
                 });

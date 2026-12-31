@@ -1,39 +1,29 @@
 const express = require('express');
 const router = express.Router();
-const mongoose = require('mongoose');
-const rateLimit = require('express-rate-limit');
-const Wishlist = require('../model/wishlist.model');
-const User = require('../model/user.model');
-const Product = require('../model/products.models');
-const isAuthenticated = require('../middlewares/auth');
-
-const wishlistLimiter = rateLimit({
-    windowMs: 1 * 60 * 1000, // 1 minute
-    max: 60, // Limit wishlist actions to 60 per minute per IP
-    message: { success: false, message: 'Too many wishlist requests. Please slow down.' },
-    standardHeaders: true,
-    legacyHeaders: false,
+const wishlistLimiter = require("express-rate-limit")({
+    windowMs: 60000, max: 60, standardHeaders: true, legacyHeaders: false,
+    message: { message: "Too many wishlist updates. Please wait a minute." },
 });
+const Wishlist = require('../model/wishlist.model');
+const Product = require('../model/products.models');
+const { isAuthenticated } = require('../middlewares/auth');
+const { validId } = require('../services/validation');
 
 // View wishlist - protected route with email verification
 router.get('/wishlist', isAuthenticated, async (req, res) => {
     try {
         const userId = req.session.userId;
         const wishlist = await Wishlist.findOne({ userId });
-        const user = await User.findById(userId);
-
-        if (!user) {
-            return res.redirect("/user/login");
-        }
+        const user = req.user; // User is now available from middleware
 
         res.render('pages/Main_Site_pages/wishlist', { 
             wishlist: wishlist || { items: [] },
-            layout: false,
-            user: user.toObject(),
+            layout: 'layout',
+            user: user,
             userEmail: user.email // Pass email to view
         });
     } catch (error) {
-        console.error('View wishlist error:', error);
+        console.error('View wishlist error:', error.name);
         res.status(500).send('Error loading wishlist');
     }
 });
@@ -41,44 +31,36 @@ router.get('/wishlist', isAuthenticated, async (req, res) => {
 // Add to wishlist - protected route
 router.post('/add-to-wishlist', isAuthenticated, wishlistLimiter, async (req, res) => {
     try {
-        const { productId } = req.body;
-        if (!productId || !mongoose.Types.ObjectId.isValid(productId)) {
-            return res.status(400).json({ success: false, message: 'Valid Product ID is required' });
-        }
-
-        const product = await Product.findById(productId);
-        if (!product) {
-            return res.status(404).json({ success: false, message: 'Product not found' });
-        }
-
+        if (!validId(req.body.productId)) return res.status(400).json({ message: 'Invalid product.' });
+        const product = await Product.findById(req.body.productId);
+        if (!product) return res.status(404).json({ message: 'Product unavailable.' });
+        const productId = String(product._id);
+        const { price, title } = product;
+        const picture = product.images[0] || '';
         const userId = req.session.userId;
-        const user = await User.findById(userId);
-        if (!user) {
-            return res.status(401).json({ success: false, message: 'Unauthorized' });
-        }
-
-        const userEmail = user.email;
+        const userEmail = req.user.email; // Get email from authenticated user
 
         // Find existing wishlist or create new one
         let wishlist = await Wishlist.findOne({ userId });
         
         if (!wishlist) {
+            // Create new wishlist with required fields
             wishlist = new Wishlist({
                 userId,
-                userEmail,
+                userEmail, // Add user email here
                 items: []
             });
         }
 
         // Check if item already exists
-        const existingItem = wishlist.items.find(item => item.productId.toString() === productId.toString());
+        const existingItem = wishlist.items.find(item => String(item.productId) === productId);
         if (!existingItem) {
-            const itemPic = (product.images && product.images.length > 0) ? product.images[0] : (req.body.picture || '');
+            // Add new item
             wishlist.items.push({
-                productId: product._id,
-                title: product.title,
-                price: Number(product.price),
-                picture: itemPic
+                productId,
+                title,
+                price: Number(price),
+                picture
             });
             
             try {
@@ -88,7 +70,7 @@ router.post('/add-to-wishlist', isAuthenticated, wishlistLimiter, async (req, re
                     message: 'Item added to wishlist successfully'
                 });
             } catch (saveError) {
-                console.error('Wishlist save error:', saveError);
+                console.error('Wishlist save error:', saveError.name);
                 res.status(500).json({
                     success: false,
                     message: 'Error saving to wishlist'
@@ -101,7 +83,7 @@ router.post('/add-to-wishlist', isAuthenticated, wishlistLimiter, async (req, re
             });
         }
     } catch (error) {
-        console.error('Add to wishlist error:', error);
+        console.error('Add to wishlist error:', error.name);
         res.status(500).json({
             success: false,
             message: 'Error adding item to wishlist'
@@ -109,58 +91,35 @@ router.post('/add-to-wishlist', isAuthenticated, wishlistLimiter, async (req, re
     }
 });
 
-// Remove from wishlist handler - supports both DELETE and POST
-const handleRemoveFromWishlist = async (req, res) => {
+// Remove from wishlist - protected route
+async function removeItem(req, res) {
     try {
         const userId = req.session.userId;
-        const productId = req.params.productId || (req.body && req.body.productId) || req.query.productId;
+        const productId = req.params.productId || req.body.productId;
+        if (!validId(productId)) return res.status(400).json({ message: 'Invalid product.' });
 
-        if (!productId || typeof productId !== 'string' || !productId.trim()) {
-            return res.status(400).json({
+        const wishlist = await Wishlist.findOne({ userId });
+        if (!wishlist) {
+            return res.status(404).json({
                 success: false,
-                message: 'Valid Product ID is required'
+                message: 'Wishlist not found'
             });
         }
 
-        const trimmedProductId = productId.trim();
-        const userObjectId = mongoose.Types.ObjectId.isValid(userId) ? new mongoose.Types.ObjectId(userId) : null;
-        const productObjectId = mongoose.Types.ObjectId.isValid(trimmedProductId) ? new mongoose.Types.ObjectId(trimmedProductId) : null;
+        // Find and remove the item
+        const initialLength = wishlist.items.length;
+        wishlist.items = wishlist.items.filter(item => String(item.productId) !== productId && String(item._id) !== productId);
 
-        const userQuery = {
-            $or: [
-                { userId: userId },
-                ...(userObjectId ? [{ userId: userObjectId }] : [])
-            ]
-        };
-
-        const pullFilter = {
-            $or: [
-                { productId: trimmedProductId },
-                { _id: trimmedProductId },
-                ...(productObjectId ? [{ productId: productObjectId }, { _id: productObjectId }] : [])
-            ]
-        };
-
-        // 1. Atomic $pull update across matching wishlist documents
-        await Wishlist.updateMany(userQuery, {
-            $pull: { items: pullFilter }
-        });
-
-        // 2. Also ensure any in-memory/loaded document is cleanly synchronized
-        const wishlist = await Wishlist.findOne(userQuery);
-        if (wishlist) {
-            const initialCount = wishlist.items.length;
-            wishlist.items = wishlist.items.filter(item => {
-                if (!item) return false;
-                const pId = item.productId ? item.productId.toString() : '';
-                const sId = item._id ? item._id.toString() : '';
-                return pId !== trimmedProductId && sId !== trimmedProductId;
+        // Check if item was found and removed
+        if (wishlist.items.length === initialLength) {
+            return res.status(404).json({
+                success: false,
+                message: 'Item not found in wishlist'
             });
-            if (wishlist.items.length < initialCount) {
-                wishlist.markModified('items');
-                await wishlist.save();
-            }
         }
+
+        // Save the updated wishlist
+        await wishlist.save();
 
         res.json({
             success: true,
@@ -168,16 +127,14 @@ const handleRemoveFromWishlist = async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Remove from wishlist error:', error);
+        console.error('Remove from wishlist error:', error.name);
         res.status(500).json({
             success: false,
             message: 'Error removing item from wishlist'
         });
     }
-};
+}
 
-router.delete('/remove-from-wishlist/:productId', isAuthenticated, wishlistLimiter, handleRemoveFromWishlist);
-router.post('/remove-from-wishlist/:productId', isAuthenticated, wishlistLimiter, handleRemoveFromWishlist);
-router.post('/remove-from-wishlist', isAuthenticated, wishlistLimiter, handleRemoveFromWishlist);
-
-module.exports = router; 
+router.delete('/remove-from-wishlist/:productId', isAuthenticated, wishlistLimiter, removeItem);
+router.post(['/remove-from-wishlist', '/remove-from-wishlist/:productId'], isAuthenticated, wishlistLimiter, removeItem);
+module.exports = router;

@@ -1,93 +1,47 @@
-# 👗 Al-Rehan Garments — E-Commerce Platform
+# Al-Rehan Garments
 
-A full-featured e-commerce platform for women's garments, built with Node.js, Express.js, MongoDB (Mongoose), and EJS templating.
+The store uses Express, EJS and MongoDB. Product images can use Cloudinary. New EasyPaisa receipts are held in the order record and require an administrator session to view.
 
----
+## Local verification
 
-## 🚀 Features
+Use Node.js 22 or newer. The Docker build uses Node.js 24.
 
-- **Storefront & Catalog**: Featured collections, category & subcategory filtering, and product detail views.
-- **Cart & Checkout**: Session-based cart with size selection, live quantity adjustments, and standard/express delivery options.
-- **Payment Methods**: Cash on Delivery (COD) and EasyPaisa/JazzCash with payment screenshot verification.
-- **Transactional Stock Management**: Multi-item stock deduction executed inside MongoDB atomic transactions to prevent overselling.
-- **Order Tracking**: Public order lookup by readable order ID with sensitive customer data masking.
-- **Customer Portal**: Account registration, authentication, shipping address management, and order history.
-- **Admin Dashboard**: Full CRUD management for products & categories, order fulfillment workflows, customer directory, and sales analytics.
-- **Security Hardened**: Double-Submit Cookie CSRF protection (`csrf-csrf`), Content Security Policy (Helmet), rate limiting, NoSQL injection defenses, and safe RegExp sanitization.
+- Run `npm ci` and `npm test` for local HTTP and template tests. These use an isolated session store and mocked database calls. No production account or database is needed.
+- Run `docker compose up --build` for the store at [localhost:5000](http://localhost:5000). Compose starts a local development replica set on its internal network.
+- Run `docker compose --profile qa run --build --rm qa` for real MongoDB transaction tests. The test creates and removes only its own randomly named database on the Compose replica. It checks competing checkouts for the last item, rollback across products, duplicate submissions and receipt field selection.
+- Run `npm audit --omit=dev` on a networked machine with registry access. An offline result does not establish that dependencies are up to date.
+- For a native app server, set `MONGODB_CONNECTION_STRING` to your development replica set or sharded cluster, then run `npm start`. A standalone MongoDB server cannot run the checkout transaction.
 
----
+## Release checklist
 
-## 🛠️ Tech Stack
+1. Compare the source branch and current deployment revision. Review local changes before publishing. Exclude private screenshots, environment files, archives, editor settings and test data from distribution.
+2. Set `NODE_ENV=production`, a fresh random `SESSION_SECRET` of at least 32 characters and `MONGODB_CONNECTION_STRING` in the service's secret settings. Never put credentials in Git or URLs used to access the admin registration page. Rotating the session secret invalidates sessions and unsaved guest carts. Review previous deployment logs for database connection strings and rotate any exposed database credentials.
+3. Use a transaction-capable MongoDB deployment with permission to create indexes. On startup the application checks the topology and initializes order indexes, including a sparse unique checkout key. Existing orders without a key can remain unchanged.
+4. Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` for persistent product images on hosts with ephemeral storage. Local product files must be referenced by the catalog. Render requires Cloudinary for uploads. On other hosts, use a writable persistent uploads directory if Cloudinary is omitted.
+5. Leave `ADMIN_REGISTRATION_SECRET` unset to keep admin enrollment disabled. If a new admin is needed, temporarily configure a strong random key, enter it in the registration form, then disable enrollment again. Existing admins must sign in again after this update.
+6. For a native Render service, use `npm ci --omit=dev` and `npm start`. Docker services use the Dockerfile. The server listens on the platform port. Use `/healthz` for readiness after deploying the new revision. The app expects one trusted HTTPS proxy in production.
+7. In staging, verify search, sign-in, cart updates, both delivery methods, EasyPaisa review, cancellation and customer tracking with synthetic data. For production smoke checks use read-only navigation. Verify the deployed revision, readiness and application logs before announcing a release.
 
-- **Backend**: Node.js, Express.js
-- **Database**: MongoDB (Mongoose ODM) with MongoStore session storage
-- **Views**: EJS, Bootstrap 5, FontAwesome
-- **File Uploads**: Multer with Cloudinary CDN integration and local fallback
-- **Testing**: Node.js native test runner (`node --test`)
-- **Containerization**: Docker, Docker Compose
+## QA and security changes
 
----
+| Area | Change | What to verify |
+| --- | --- | --- |
+| Checkout | Cash on delivery no longer depends on a hidden file field. EasyPaisa requires a receipt and starts pending review. | Switching between payment types toggles the upload requirement. |
+| Pricing | The server checks current catalog prices and stock within a transaction. Standard shipping starts at PKR 190 and express at PKR 500. Each additional unit adds PKR 50. Standard delivery is free at PKR 5,000 or more. | A stale cart prompts review. Two units at PKR 1,200 cost PKR 2,640 with standard shipping. |
+| Fulfillment | Duplicate submissions use a unique cart key. Cancellation restores stock once. Delivered and cancelled orders are closed. | Confirm the payment before shipping an EasyPaisa order. |
+| Privacy | Public tracking returns only the reference, date and status. Account details are limited to the owner. New receipts are excluded from normal queries and accessed through a separate admin route. | Compare the confirmation ID with the profile and tracking page. |
+| Authentication | Sign-in renews the session, role changes clear previous privileges and protected requests check the current account. State changes require a session-bound CSRF token and a same-origin browser request. | Sign in through the normal form, then log out and verify access ends. |
+| Storefront | Search works from both menus, cart counts persist, mobile navigation fits the screen and product images have a local fallback. | Check narrow screens and products with one image. |
+| Admin | Category editing uses the correct view. Logout and delete buttons submit forms. Dashboard order value covers all pages except cancellations. | Check category edits, total order value and receipt visibility. |
 
-## ⚙️ Quick Start
+## Existing private data
 
-### 1. Prerequisites
-- Node.js 18+
-- MongoDB 6+ running locally or a MongoDB Atlas URI
+Removing a file from tracking does not erase earlier Git versions, old deployments, archives, backups or provider copies. Review historical screenshots and other uploaded images privately. Preserve records required by the store before restricting legacy public links or cleaning history. Legacy Cloudinary receipts still rely on the original provider's access controls. Do not rewrite published history or delete stored files as part of a routine deploy.
 
-### 2. Installation
-```bash
-git clone <repository-url>
-cd ecommerce-main
-npm install
-```
+## Operational limits
 
-### 3. Environment Variables
-Copy `.env.example` to `.env` and configure your settings:
-```bash
-cp .env.example .env
-```
+Rate limits apply per application instance. Use a shared limiter if scaling out. Uploads are restricted by file count, byte size, content type and image signatures. Signature checks do not replace malware scanning or full image decoding. A successful screenshot upload is not proof of payment. Verify the transaction in the merchant account before confirming an order.
 
-| Variable | Description |
-|---|---|
-| `NODE_ENV` | `development` or `production` |
-| `PORT` | Application port (default: `5000`) |
-| `MONGODB_CONNECTION_STRING` | MongoDB connection URI |
-| `SESSION_SECRET` | Strong secret for express-session (required in production) |
-| `CLOUDINARY_CLOUD_NAME` | Cloudinary account name (optional) |
-| `CLOUDINARY_API_KEY` | Cloudinary API key (optional) |
-| `CLOUDINARY_API_SECRET` | Cloudinary API secret (optional) |
-| `ADMIN_REGISTRATION_SECRET` | Secret key required to register admin accounts |
+## Storefront
 
-### 4. Run the Application
-```bash
-# Development mode (with auto-reload)
-npm run dev
-
-# Production mode
-npm start
-```
-
-Visit `http://localhost:5000` in your browser.
-
----
-
-## 🧪 Testing
-
-Run the automated test suite:
-```bash
-npm test
-```
-
----
-
-## 🐳 Running with Docker Compose
-
-```bash
-docker-compose up --build
-```
-This launches both MongoDB and the application with built-in health checks.
-
----
-
-## 📄 License
-ISC License
+The home banner and category portraits are generated editorial artwork. The product grid, prices, availability and detail pages use the catalog. Review the artwork against the current collection before publishing. The store supports mobile navigation, keyboard search, category filtering, size-aware cart updates and reduced motion.

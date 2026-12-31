@@ -1,40 +1,44 @@
-version: "3.8"
-
+# Local development only. MongoDB stays on the Compose network.
 services:
-  # MongoDB Database
   mongo:
     image: mongo:7
-    container_name: ecommerce-mongo
+    command: ["mongod", "--replSet", "store", "--bind_ip_all"]
     restart: unless-stopped
-    ports:
-      - "27017:27017"
     volumes:
       - mongo-data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-
-  # Node.js Ecommerce App
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - >-
+          try { if (!rs.status().ok || !db.hello().isWritablePrimary) quit(1) }
+          catch (e) { if (e.code === 94) rs.initiate({_id:'store',members:[{_id:0,host:'mongo:27017'}]}); quit(1) }
+      interval: 5s
+      timeout: 10s
+      retries: 18
   app:
     build: .
-    container_name: ecommerce-app
     restart: unless-stopped
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     depends_on:
       mongo:
         condition: service_healthy
     environment:
-      - MONGODB_CONNECTION_STRING=mongodb://mongo:27017/al-rehan-garments
-      - NODE_ENV=production
-      # SESSION_SECRET must be set via a .env file or Docker secret — never hardcode here
-      # - SESSION_SECRET=your_secret_here
-
+      NODE_ENV: development
+      MONGODB_CONNECTION_STRING: mongodb://mongo:27017/al-rehan-garments?replicaSet=store
     volumes:
       - ./uploads:/app/uploads
-
+  qa:
+    profiles: ["qa"]
+    build: .
+    depends_on:
+      mongo:
+        condition: service_healthy
+    volumes:
+      - ./test:/app/test:ro
+    command: ["node", "test/mongo.test.js"]
 volumes:
   mongo-data:

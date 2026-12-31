@@ -1,0 +1,15 @@
+<a class="ar-brand" href="/" aria-label="Al-Rehan Garments home">
+  <svg viewBox="0 0 60 62" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+    <path d="M30 4C17 20 16 30 30 45C44 30 43 20 30 4Z"/>
+    <path d="M30 15Q21 29 30 39Q39 29 30 15Z" fill="currentColor"/>
+    <% for (const side of [1,-1]) { %>
+      <g transform="translate(<%= side===1?0:60 %> 0) scale(<%= side %> 1)">
+        <path d="M30 45C15 43 10 32 11 14Q18 16 22 21M30 45Q14 36 16 22Q20 24 21 26M30 46C16 51 6 39 3 29L12 32M29 47Q19 45 10 52Q21 55 29 47Z"/>
+        <circle cx="6" cy="22" r="1.6" fill="currentColor"/>
+        <path d="M25 51L20 56M17 10L21 13"/>
+      </g>
+    <% } %>
+    <path d="M30 49l3 5-3 5-3-5Z" fill="currentColor"/>
+  </svg>
+  <span>Al-Rehan<small>Garments</small></span>
+</a>

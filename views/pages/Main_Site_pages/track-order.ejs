@@ -35,7 +35,7 @@
 
     /* Warning yellow */
     .status-Confirmed {
-        background-color: #0d6efd;
+        background-color: #123d34;
         color: #fff;
     }
 
@@ -47,7 +47,7 @@
 
     /* Info cyan */
     .status-Delivered {
-        background-color: #28a745;
+        background-color: #123d34;
         color: #fff;
     }
 
@@ -79,7 +79,7 @@
             <form id="trackOrderForm" class="needs-validation" novalidate>
                 <div class="input-group mb-3">
                     <input type="text" class="form-control form-control-lg" id="orderIdInput"
-                        placeholder="Enter Order ID" required>
+                        aria-label="Order ID" maxlength="16" placeholder="Enter Order ID" required>
                     <button class="btn btn-primary btn-lg" type="submit">Track Order</button>
                     <div class="invalid-feedback">
                         Please enter an Order ID.
@@ -91,17 +91,7 @@
                 <h4 class="mb-3">Order Status for #<span id="displayOrderId"></span></h4>
                 <p class="mb-2">Current Status: <span id="currentStatus" class="order-status-badge"></span></p>
                 <p class="mb-2">Order Date: <span id="orderDate"></span></p>
-                <p class="mb-2">Total Amount: <span id="orderTotal"></span></p>
-
-                <h5 class="mt-4 mb-2">Shipping Address:</h5>
-                <div id="shippingAddressDisplay">
-                    <!-- Address details will be injected here -->
-                </div>
-
-                <h5 class="mt-4 mb-2">Items:</h5>
-                <ul id="orderItemsList" class="list-group list-group-flush order-item-list">
-                    <!-- Order items will be injected here -->
-                </ul>
+                <a class="btn btn-outline-dark mt-3" href="/profile">Sign in to view order details</a>
             </div>
 
             <div id="noOrderFound" class="alert alert-warning mt-4" style="display: none;">
@@ -111,7 +101,7 @@
         </div>
     </div>
 
-    <script>
+    <script nonce="<%= nonce %>">
         document.addEventListener('DOMContentLoaded', () => {
             const trackOrderForm = document.getElementById('trackOrderForm');
             const orderIdInput = document.getElementById('orderIdInput');
@@ -152,35 +142,6 @@
                         document.getElementById('orderDate').textContent = new Date(order.orderDate).toLocaleDateString('en-PK', {
                             year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
                         });
-                        document.getElementById('orderTotal').textContent = `PKR ${(order.total || 0).toFixed(2)}`;
-
-                        const shippingAddressDiv = document.getElementById('shippingAddressDisplay');
-                        const addr = order.shippingAddress || {};
-                        shippingAddressDiv.innerHTML = `
-                                <p>${addr.name || 'Customer'}</p>
-                                <p>${addr.addressLine1 || 'N/A'}${addr.addressLine2 ? ', ' + addr.addressLine2 : ''}</p>
-                                <p>${addr.city || ''}, ${addr.state || ''} ${addr.zipCode || ''}</p>
-                                <p>${addr.country || 'Pakistan'}</p>
-                                <p>Phone: ${addr.phone || 'N/A'}</p>
-                            `;
-
-                        const orderItemsList = document.getElementById('orderItemsList');
-                        orderItemsList.innerHTML = ''; // Clear previous items
-                        (order.items || []).forEach(item => {
-                            const listItem = document.createElement('li');
-                            listItem.className = 'list-group-item d-flex justify-content-between align-items-center';
-                            const imgSrc = Array.isArray(item.picture) ? item.picture[0] : item.picture;
-                            const imgPath = (imgSrc && imgSrc.startsWith('http')) ? imgSrc : (imgSrc ? `/uploads/${imgSrc}` : 'https://placehold.co/40x40/f0f0f0/333333?text=No+Img');
-                            listItem.innerHTML = `
-                                    <div class="d-flex align-items-center">
-                                        <img src="${imgPath}" onerror="this.onerror=null;this.src='https://placehold.co/40x40/f0f0f0/333333?text=No+Img';" alt="${item.title}" class="product-item-img me-2">
-                                        ${item.title} (x${item.quantity})
-                                    </div>
-                                    <span>PKR ${((item.price || 0) * (item.quantity || 1)).toFixed(2)}</span>
-                                `;
-                            orderItemsList.appendChild(listItem);
-                        });
-
                         orderStatusDisplay.style.display = 'block'; // Show results
                     } else {
                         noOrderFound.style.display = 'block'; // Show "not found" message

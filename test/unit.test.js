@@ -53,136 +53,48 @@ describe("1. Validation Middleware", () => {
   });
 });
 
-describe("2. CSRF Middleware", () => {
-  const { generateToken, doubleCsrfProtection } = require("../middlewares/csrf.middleware");
+describe("Session CSRF protection", () => {
+  const { generateToken, verifyToken } = require("../middlewares/csrf.middleware");
 
-  test("generates valid CSRF token string", () => {
-    const req = { headers: {}, cookies: {}, sessionID: "sess-test" };
-    const res = { cookie: () => {} };
-    const token = generateToken(req, res);
-    assert.strictEqual(typeof token, "string");
-    assert.ok(token.length > 20);
+  test("token belongs to a single session and supports multiple tabs", () => {
+    const req = { session: {} };
+    const token = generateToken(req);
+    assert.match(token, /^[a-f0-9]{64}$/);
+    assert.strictEqual(generateToken(req), token);
+    assert.notStrictEqual(generateToken({ session: {} }), token);
   });
 
-  test("validates HTML form submissions via req.body._csrf", () => {
-    let cookieName = "";
-    let cookieValue = "";
-    const res = {
-      cookie: (name, val) => {
-        cookieName = name;
-        cookieValue = val;
-      },
-    };
-    const reqGet = { headers: {}, cookies: {}, sessionID: "test-session-123" };
-    const token = generateToken(reqGet, res);
-
-    // Simulate POST request with CSRF cookie and form body _csrf
-    const reqPost = {
-      method: "POST",
-      headers: {},
-      cookies: { [cookieName]: cookieValue },
-      body: { _csrf: token, email: "user@example.com" },
-      sessionID: "test-session-123",
-    };
-
-    let errorReceived = null;
-    let nextCalled = false;
-    doubleCsrfProtection(reqPost, {}, (err) => {
-      if (err) errorReceived = err;
-      nextCalled = true;
+  for (const channel of ["header", "form"]) {
+    test("checks the token submitted by " + channel, () => {
+      const req = { session: {}, body: {} };
+      const token = generateToken(req);
+      req.get = () => channel === "header" ? token : undefined;
+      if (channel === "form") req.body._csrf = token;
+      let accepted = false;
+      verifyToken(req, {}, () => { accepted = true; });
+      assert.strictEqual(accepted, true);
     });
+  }
 
-    assert.strictEqual(errorReceived, null);
-    assert.strictEqual(nextCalled, true);
-  });
-
-  test("validates AJAX submissions via x-csrf-token header", () => {
-    let cookieName = "";
-    let cookieValue = "";
-    const res = {
-      cookie: (name, val) => {
-        cookieName = name;
-        cookieValue = val;
-      },
-    };
-    const reqGet = { headers: {}, cookies: {}, sessionID: "test-session-456" };
-    const token = generateToken(reqGet, res);
-
-    const reqPost = {
-      method: "POST",
-      headers: { "x-csrf-token": token },
-      cookies: { [cookieName]: cookieValue },
-      body: { data: "sample" },
-      sessionID: "test-session-456",
-    };
-
-    let errorReceived = null;
-    let nextCalled = false;
-    doubleCsrfProtection(reqPost, {}, (err) => {
-      if (err) errorReceived = err;
-      nextCalled = true;
-    });
-
-    assert.strictEqual(errorReceived, null);
-    assert.strictEqual(nextCalled, true);
-  });
-
-  test("rejects invalid CSRF tokens with 403 error", () => {
-    const reqPost = {
-      method: "POST",
-      headers: {},
-      cookies: { "x-csrf-token": "invalid-cookie-token" },
-      body: { _csrf: "tampered-token" },
-      sessionID: "test-session-789",
-    };
-
-    let errorReceived = null;
-    doubleCsrfProtection(reqPost, {}, (err) => {
-      errorReceived = err;
-    });
-
-    assert.ok(errorReceived);
-    assert.strictEqual(errorReceived.statusCode || errorReceived.status, 403);
+  test("rejects mismatched tokens", () => {
+    const req = { session: {}, get: () => "a".repeat(64) };
+    generateToken(req);
+    const res = { status(n) { assert.strictEqual(n, 403); return this; }, json() {} };
+    verifyToken(req, res, () => assert.fail("Unexpected acceptance"));
   });
 });
 
-describe("3. Upload Configuration", () => {
-  const { imageFileFilter } = require("../config/upload.config");
-
-  test("accepts valid image extensions and mimetypes", () => {
-    const file = { originalname: "shirt.jpg", mimetype: "image/jpeg" };
-    let called = false;
-    imageFileFilter({}, file, (err, pass) => {
-      assert.strictEqual(err, null);
-      assert.strictEqual(pass, true);
-      called = true;
-    });
-    assert.strictEqual(called, true);
-  });
-
-  test("rejects dangerous or non-image extensions", () => {
-    const file = { originalname: "exploit.exe", mimetype: "application/x-msdownload" };
-    let called = false;
-    imageFileFilter({}, file, (err, pass) => {
-      assert.ok(err instanceof Error);
-      assert.strictEqual(pass, false);
-      called = true;
-    });
-    assert.strictEqual(called, true);
-  });
+test("shipping includes every unit and waives standard fees at the threshold", () => {
+  const { shipping } = require("../services/checkout");
+  const items = [{ price: 2499, quantity: 2 }];
+  assert.strictEqual(shipping(items, "Standard"), 240);
+  items[0].price = 2500;
+  assert.strictEqual(shipping(items, "Standard"), 0);
+  assert.strictEqual(shipping(items, "Express"), 550);
 });
 
-describe("4. Security Regex Escaping", () => {
-  test("properly escapes regex special characters", () => {
-    const escapeRegex = (str) =>
-      typeof str === "string" ? str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "";
-
-    const dangerous = "test(name)+[a-z].*";
-    const escaped = escapeRegex(dangerous);
-    assert.strictEqual(escaped, "test\\(name\\)\\+\\[a-z\\]\\.\\*");
-
-    // Ensure it compiles safely without throwing
-    const rx = new RegExp(escaped, "i");
-    assert.ok(rx.test("test(name)+[a-z].*"));
-  });
+test("literal searches treat punctuation as catalog text", () => {
+  const { literalSearch } = require("../services/validation");
+  assert.ok(literalSearch("test(name)+[a-z].*").test("test(name)+[a-z].*"));
+  assert.ok(!literalSearch(".*").test("lawn"));
 });

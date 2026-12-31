@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 400" role="img" aria-label="Image unavailable">
+  <rect width="320" height="400" fill="#f5f3ef"/>
+  <g fill="none" stroke="#786e63" stroke-width="3" stroke-linejoin="round">
+    <path d="M160 162v-12a13 13 0 1 0-13-13M160 162l-64 37q-9 6 0 10h128q9-4 0-10z"/>
+  </g>
+  <text x="160" y="252" text-anchor="middle" font-family="sans-serif" font-size="16" fill="#574f45">Image unavailable</text>
+</svg>

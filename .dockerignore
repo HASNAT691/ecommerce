@@ -8,5 +8,7 @@ npm-debug.log
 Dockerfile
 docker-compose.yml
 README.md
-.env
-.env.*
+
+.env*
+uploads/screenshots
+test

@@ -18,7 +18,7 @@
                             <div class="stat-label">Total Revenue</div>
                         </div>
                         <div class="stat-item">
-                            <div class="stat-value"><%= (products || []).length %></div>
+                            <div class="stat-value"><%= productCount %></div>
                             <div class="stat-label">Products</div>
                         </div>
                     </div>
@@ -89,7 +89,7 @@
                                     <td>#<%= order.readableOrderId || (order._id ? order._id.toString().slice(-6) : 'N/A') %></td>
                                     <td><%= order.shippingAddress ? order.shippingAddress.name : 'Customer' %></td>
                                     <td>PKR <%= (order.subtotal || 0).toLocaleString() %></td>
-                                    <td>PKR <%= (order.shippingCharge || 190).toLocaleString() %></td>
+                                    <td>PKR <%= (order.shippingCharge ?? 0).toLocaleString() %></td>
                                     <td>PKR <%= (order.total || 0).toLocaleString() %></td>
                                     <td><%= order.orderDate ? new Date(order.orderDate).toLocaleDateString() : 'N/A' %></td>
                                     <td>

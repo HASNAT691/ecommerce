@@ -1,118 +1,4 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>My Wishlist</title>
-    <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.7.2/font/bootstrap-icons.css">
-    <style>
-        :root {
-            --primary-sky: #87CEEB;
-            --secondary-sky: #4682B4;
-        }
-
-        body {
-            background: linear-gradient(135deg, #f0f8ff, #e6f3ff);
-            min-height: 100vh;
-            padding-top: 2rem;
-        }
-
-        .page-header {
-            background: linear-gradient(135deg, var(--primary-sky), var(--secondary-sky));
-            padding: 2rem;
-            border-radius: 15px;
-            color: white;
-            margin-bottom: 2rem;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-        }
-
-        .user-info {
-            background: rgba(255, 255, 255, 0.2);
-            padding: 0.75rem 1.25rem;
-            border-radius: 10px;
-            backdrop-filter: blur(5px);
-        }
-
-        .back-to-shop {
-            position: absolute;
-            top: 1rem;
-            left: 1rem;
-            color: var(--secondary-sky);
-            text-decoration: none;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            padding: 0.5rem 1rem;
-            border-radius: 8px;
-            background: white;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-            transition: all 0.3s ease;
-        }
-
-        .back-to-shop:hover {
-            transform: translateX(-5px);
-            color: var(--primary-sky);
-        }
-
-        .card {
-            border: none;
-            border-radius: 15px;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
-            transition: transform 0.3s;
-        }
-
-        .card:hover {
-            transform: translateY(-5px);
-        }
-
-        .card-img-top {
-            border-radius: 15px 15px 0 0;
-            object-fit: cover;
-            height: 200px;
-        }
-
-        .btn-primary {
-            background: linear-gradient(to right, var(--primary-sky), var(--secondary-sky));
-            border: none;
-            border-radius: 10px;
-            padding: 0.5rem 1rem;
-            transition: all 0.3s ease;
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(70, 130, 180, 0.3);
-        }
-
-        .btn-danger {
-            border-radius: 10px;
-        }
-
-        .btn-outline-danger {
-            border-radius: 10px;
-            transition: all 0.3s;
-        }
-
-        .btn-outline-danger:hover {
-            background: #dc3545;
-            color: white;
-            transform: translateY(-2px);
-        }
-
-        .alert-info {
-            background: linear-gradient(135deg, #e1f5fe, #b3e5fc);
-            border: none;
-            border-radius: 15px;
-            color: #014361;
-            padding: 1.5rem;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
-        }
-    </style>
-</head>
-<body>
-    <div class="container position-relative">
+<div class="container position-relative ar-wishlist">
         <a href="/secondpage" class="back-to-shop">
             <i class="bi bi-arrow-left"></i>
             Back to Shop
@@ -126,9 +12,10 @@
                         <i class="bi bi-person-circle me-2"></i>
                         <%= userEmail %>
                     </span>
-                    <a href="/user/logout" class="btn btn-outline-danger">
-                        <i class="bi bi-box-arrow-right"></i> Logout
-                    </a>
+                    <form method="post" action="/logout">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <button class="btn btn-outline-danger" type="submit">Log out</button>
+                    </form>
                 </div>
             </div>
         </div>
@@ -143,30 +30,21 @@
                 <% wishlist.items.forEach(item => { %>
                     <div class="col">
                         <div class="card h-100">
-                             <% 
-                                let itemPic = 'https://placehold.co/150';
-                                if (typeof item.picture === 'string' && item.picture) {
-                                    itemPic = item.picture.startsWith('http') ? item.picture : (item.picture.startsWith('/') ? item.picture : '/' + item.picture);
-                                } else if (Array.isArray(item.picture) && item.picture.length > 0) {
-                                    itemPic = item.picture[0].startsWith('http') ? item.picture[0] : (item.picture[0].startsWith('/') ? item.picture[0] : '/' + item.picture[0]);
-                                }
-                             %>
-                             <img src="<%= itemPic %>" class="card-img-top" alt="<%=item.title%>">
+                            <img src="<%= imageUrl(item.picture) %>" class="card-img-top" alt="<%=item.title%>">
                             <div class="card-body">
                                 <h5 class="card-title"><%=item.title%></h5>
                                 <p class="card-text">Rs. <%=item.price%></p>
                                 <div class="d-flex gap-2">
-                                    <button class="btn btn-primary flex-grow-1 add-to-cart" 
+                                    <button class="btn btn-primary flex-grow-1 add-to-cart"
                                             data-product-id="<%=item.productId%>"
                                             data-price="<%=item.price%>"
                                             data-title="<%=item.title%>"
                                             data-picture="<%=item.picture%>">
                                         <i class="bi bi-cart-plus me-2"></i>Add to Cart
                                     </button>
-                                    <% const itemIdentifier = (item.productId ? item.productId.toString() : (item._id ? item._id.toString() : '')); %>
-                                    <button class="btn btn-outline-danger" 
-                                            data-item-id="<%= itemIdentifier %>"
-                                            onclick="removeFromWishlist('<%= itemIdentifier %>')">
+                                    <button class="btn btn-outline-danger"
+                                            data-item-id="<%=item.productId%>"
+                                            aria-label="Remove from wishlist">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </div>
@@ -178,84 +56,47 @@
         <% } %>
     </div>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
-    <script src="/js/csrf-helper.js"></script>
-    <script>
-        // Add confirmation for logout
-        const logoutLink = document.querySelector('a[href="/user/logout"]');
-        if (logoutLink) {
-            logoutLink.addEventListener('click', function(e) {
-                if (!confirm('Are you sure you want to logout? You will need to login again to access your wishlist.')) {
-                    e.preventDefault();
-                }
-            });
-        }
+
+    <script nonce="<%= nonce %>">
+        document.querySelectorAll('[data-item-id]').forEach(button => {
+            button.addEventListener('click', () => removeFromWishlist(button.dataset.itemId));
+        });
 
         // Function to remove item from wishlist
         async function removeFromWishlist(productId) {
-            if (!productId || productId === 'undefined' || productId === 'null') {
-                alert('Invalid item ID');
-                return;
-            }
-
             if (!confirm('Are you sure you want to remove this item from your wishlist?')) {
                 return;
             }
 
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-
             try {
-                // Send DELETE request with explicit CSRF and Accept headers
-                let response = await fetch(`/remove-from-wishlist/${productId}`, {
+                const response = await fetch(`/remove-from-wishlist/${productId}`, {
                     method: 'DELETE',
                     headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'x-csrf-token': csrfToken
+                        'Content-Type': 'application/json'
                     }
                 });
 
-                // Fallback to POST if DELETE is not supported by proxy
-                if (response.status === 405) {
-                    response = await fetch(`/remove-from-wishlist/${productId}`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'x-csrf-token': csrfToken
-                        },
-                        body: JSON.stringify({ productId: productId })
-                    });
-                }
+                const result = await response.json();
 
-                let result;
-                const contentType = response.headers.get('content-type') || '';
-                if (contentType.includes('application/json')) {
-                    result = await response.json();
-                } else {
-                    const text = await response.text();
-                    result = { success: response.ok, message: text };
-                }
-                
-                if (response.ok && result.success) {
+                if (result.success) {
                     // Find and remove the card element
-                    const btn = document.querySelector(`button[data-item-id="${productId}"]`);
-                    const card = btn ? btn.closest('.col') : null;
+                    const card = document.querySelector(`button[data-item-id="${productId}"]`).closest('.col');
                     if (card) {
                         card.remove();
+
+                        // Check if wishlist is now empty
+                        const remainingItems = document.querySelectorAll('.col').length;
+                        if (remainingItems === 0) {
+                            window.location.reload(); // Reload to show empty wishlist message
+                        }
                     }
-                    
-                    // Check if wishlist is now empty
-                    const remainingCards = document.querySelectorAll('.card').length;
-                    if (remainingCards === 0) {
-                        window.location.reload();
-                    }
+                    alert('Item removed from wishlist');
                 } else {
-                    alert(result.message || result.error || 'Failed to remove item');
+                    alert(result.message || 'Failed to remove item');
                 }
             } catch (error) {
-                console.error('Error removing item from wishlist:', error);
-                alert('Error removing item from wishlist: ' + (error.message || 'Network error'));
+                console.error('Error:', error);
+                alert('Error removing item from wishlist');
             }
         }
 
@@ -268,30 +109,26 @@
                     title: this.dataset.title,
                     picture: this.dataset.picture
                 };
-                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
                 try {
                     const response = await fetch('/add-to-cart', {
                         method: 'POST',
                         headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'x-csrf-token': csrfToken
+                            'Content-Type': 'application/json'
                         },
                         body: JSON.stringify(productData)
                     });
                     const result = await response.json();
-                    if (result.success) {
+                    if (result.chooseSize) {
+                        location.assign('/product/' + encodeURIComponent(productData.productId));
+                    } else if (result.success) {
+                        document.querySelectorAll('#cartCount, #mobileCartCount').forEach(el => el.textContent = result.cartCount);
                         alert('Added to cart successfully!');
-                    } else {
-                        alert(result.message || result.error || 'Failed to add item to cart');
-                    }
+                    } else { alert(result.error || 'Product unavailable.'); }
                 } catch (error) {
-                    console.error('Error adding to cart:', error);
+                    console.error('Error:', error);
                     alert('Error adding item to cart');
                 }
             });
         });
     </script>
-</body>
-</html> 

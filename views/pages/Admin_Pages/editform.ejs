@@ -43,7 +43,8 @@
 <div class="container py-5">
   <h2 class="mb-4 fw-semibold"><i class="fas fa-edit me-2"></i>Edit Product</h2>
 
-  <form id="productForm" class="needs-validation" method="POST" enctype="multipart/form-data" novalidate>
+  <form id="productForm" data-selected="<%= JSON.stringify(product.subcategories || []) %>" class="needs-validation" method="POST" enctype="multipart/form-data" novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
     <!-- Title -->
     <div class="mb-3">
@@ -84,7 +85,7 @@
       <div class="row g-3">
         <% (product.images || []).forEach((img, i)=> { %>
           <div class="col-auto text-center">
-            <img src="<%= img.startsWith('http') ? img : '/uploads/' + img %>" width="90" height="110" style="object-fit: cover;" class="rounded shadow d-block">
+            <img src="<%= imageUrl(img) %>" width="90" class="rounded shadow d-block">
             <!-- replace single -->
             <input type="file" name="replace_<%= i %>" accept=".jpg,.jpeg,.png,.webp"
               class="form-control form-control-sm mt-1">
@@ -104,7 +105,7 @@
       <div id="dropZone" class="drop-zone mb-2">
         <i class="fas fa-cloud-upload-alt fa-2x mb-2"></i><br>Drag & drop or click
       </div>
-      <input type="file" name="files" id="fileInp" multiple class="d-none" accept=".jpg,.jpeg,.png,.pdf">
+      <input type="file" name="files" id="fileInp" multiple class="d-none" accept=".jpg,.jpeg,.png,.webp">
       <div id="fileName" class="form-text"></div>
     </div>
 
@@ -117,7 +118,7 @@
         <option value="">Select category</option>
         <% categories.forEach(cat=> { %>
           <option value="<%= cat._id %>" data-subs="<%= cat.subcategories.join('|') %>" <%=product.category &&
-            product.category.toString()===cat._id.toString() ? 'selected' : '' %>>
+            (product.category._id || product.category).toString()===cat._id.toString() ? 'selected' : '' %>>
             <%= cat.categoryName %>
           </option>
           <% }) %>
@@ -137,19 +138,9 @@
       </div>
     </div>
 
-    <!-- Sizes -->
-    <div class="mb-3">
-      <label class="form-label fw-bold">Available Sizes (comma-separated, optional)</label>
-      <input
-        type="text"
-        name="sizes"
-        class="form-control form-control-underline"
-        placeholder="e.g. Small, Medium, Large, XL, Free Size"
-        value="<%= (product.sizes || []).join(', ') %>"
-      />
-      <div class="form-text">Leave blank if this product does not require sizing (e.g. Unstitched Lawn).</div>
-    </div>
-
+    <label class="form-label d-block mb-3">Available sizes (comma-separated)
+      <input class="form-control" type="text" name="sizes" placeholder="S, M, L" value="<%= (product.sizes || []).join(', ') %>">
+    </label>
     <!-- Featured toggle -->
     <div class="form-check form-switch mb-4 ms-2">
       <input class="form-check-input" type="checkbox" name="isFeatured" id="feat" <%=product.isFeatured ? "checked" : ""
@@ -164,11 +155,8 @@
 </div>
 
 <!-- ───── SCRIPT ───── -->
-<script>
-  /* Inject existing subcategories from server */
-  const existingSubs = JSON.parse(
-    '<%- JSON.stringify((product && product.subcategories) || []) %>'
-  );
+<script nonce="<%= nonce %>">
+  const existingSubs = JSON.parse(document.getElementById("productForm").dataset.selected);
 
   /* drag-drop for “add more” */
   const dz = document.getElementById('dropZone'), fi = document.getElementById('fileInp'), t = document.getElementById('fileName');
@@ -187,17 +175,7 @@
     addBtn = document.getElementById("addSubBtn");
 
   function render(arr) {
-    subChk.innerHTML = "";
-    arr.forEach(s => {
-      const uid = "sub_" + s.split(' ').join('_');
-      const checked = existingSubs.includes(s) ? "checked" : "";
-      subChk.insertAdjacentHTML("beforeend",
-        `<div class='form-check form-check-inline mb-2'>
-           <input class='form-check-input' type='radio' name='subcategories'
-                  value='${s}' id='${uid}' ${checked} required>
-           <label class='form-check-label fw-bold' for='${uid}'>${s}</label>
-         </div>`);
-    });
+    renderSubcategories(subChk, arr, existingSubs);
     subWrap.style.display = arr.length ? "block" : "none";
   }
 

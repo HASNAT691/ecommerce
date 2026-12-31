@@ -37,8 +37,10 @@ const orderSchema = new mongoose.Schema({
     },
     paymentScreenshot: {
         type: String,
-        default: null // Will store path to the screenshot if EasyPaisa is used
+        default: null // "private" for new receipts, a path on legacy orders
     },
+    receiptData: { type: Buffer, select: false },
+    checkoutKey: { type: String, select: false, unique: true, sparse: true },
     shippingAddress: {
         name: { type: String, required: true },
         addressLine1: { type: String, required: true },

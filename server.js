@@ -1,227 +1,149 @@
-require("dotenv").config();
+require("dotenv").config({ quiet: true });
+const { randomBytes } = require("node:crypto");
+const path = require("node:path");
 const express = require("express");
-const cookieParser = require("cookie-parser");
 const session = require("express-session");
 const helmet = require("helmet");
 const MongoStore = require("connect-mongo");
 const mongoose = require("mongoose");
-const path = require("path"); // <-- ADDED: Required for path manipulation for static files
-const {
-  generateToken,
-  doubleCsrfProtection,
-  invalidCsrfTokenError,
-} = require("./middlewares/csrf.middleware");
-
-// Import your routers
-const cartRouter = require("./routes/cart.router");
-const wishlistRouter = require("./routes/wishlist.router");
-const userRouter = require("./routes/user.router");
-const productsRouter = require("./routes/admin/products.router");
-
-// Security check: enforce SESSION_SECRET in production
-if (process.env.NODE_ENV === "production" && !process.env.SESSION_SECRET) {
-  throw new Error("FATAL SECURITY ERROR: SESSION_SECRET must be defined in production mode.");
-}
-
-const app = express();
-app.set("trust proxy", 1);
-app.use(
-  helmet({
-    contentSecurityPolicy: {
-      directives: {
-        defaultSrc: ["'self'"],
-        scriptSrc: [
-          "'self'",
-          "'unsafe-inline'", // Required for inline scripts in EJS templates — refactor to nonces in future
-          "https://cdn.jsdelivr.net",
-          "https://cdnjs.cloudflare.com",
-          "https://code.jquery.com",
-        ],
-        styleSrc: [
-          "'self'",
-          "'unsafe-inline'", // Required for inline styles in EJS templates
-          "https://cdn.jsdelivr.net",
-          "https://cdnjs.cloudflare.com",
-          "https://fonts.googleapis.com",
-        ],
-        fontSrc: [
-          "'self'",
-          "https://cdn.jsdelivr.net",
-          "https://cdnjs.cloudflare.com",
-          "https://fonts.gstatic.com",
-        ],
-        imgSrc: [
-          "'self'",
-          "data:",
-          "https://res.cloudinary.com", // Cloudinary product images
-        ],
-        connectSrc: ["'self'"],
-        frameSrc: ["'none'"],
-        objectSrc: ["'none'"],
-        upgradeInsecureRequests: process.env.NODE_ENV === "production" ? [] : null,
-      },
-    },
-    crossOriginEmbedderPolicy: false, // Allows CDN resources to load without COEP issues
-  })
-);
-
-// Set up EJS layouts
-var expressLayouts = require("express-ejs-layouts");
-app.use(expressLayouts);
-app.set("layout", "layout");
-app.set("view engine", "ejs"); // Set view engine here
-
-// Parse URL-encoded data (for form submissions) with 1MB size limit
-app.use(express.urlencoded({ extended: true, limit: "1mb" }));
-
-// Parse JSON request bodies with 1MB size limit
-app.use(express.json({ limit: "1mb" }));
-
-// Parse cookies
-app.use(cookieParser());
-
-// Session configuration
-app.use(
-  session({
-    secret: process.env.SESSION_SECRET || "al-rehan-garments-development-secret-key",
-    resave: false,
-    saveUninitialized: true,
-    store: MongoStore.create({
-      mongoUrl: process.env.MONGODB_CONNECTION_STRING || "mongodb://127.0.0.1:27017/al-rehan-garments",
-      ttl: 24 * 60 * 60, // 1 day
-    }),
-    cookie: {
-      maxAge: 24 * 60 * 60 * 1000, // 1 day
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-    },
-  })
-);
-
-// Serve static files from 'public' directory
-app.use(express.static(path.join(__dirname, 'public')));
-
-// Serve uploaded files (product images, screenshots) from 'uploads' directory
-// This is crucial for images to be accessible in the browser
-app.use('/uploads', express.static(path.join(__dirname, 'uploads'))); // <-- UPDATED: Explicit '/uploads' prefix and path.join for robustness
-
-// Initialize cart and expose global variables to all EJS templates
-app.use((req, res, next) => {
-  if (!req.session.cart) {
-    req.session.cart = {
-      items: [],
-      total: 0,
-    };
-  }
-  const cartItems = req.session.cart.items || [];
-  res.locals.cart = req.session.cart;
-  res.locals.cartCount = cartItems.reduce((sum, item) => sum + (item.quantity || 1), 0);
-  res.locals.isAuthenticated = !!req.session.userId;
-  res.locals.isAdmin = !!req.session.isAdmin;
-  res.locals.currentPath = req.path;
-  try {
-    res.locals.csrfToken = generateToken(req, res);
-  } catch (err) {
-    res.locals.csrfToken = "";
-  }
-  next();
-});
-
-// Multipart routes handle file streams via Multer; Multer must parse the stream first,
-// so those routes apply doubleCsrfProtection after Multer at the route level.
-const multipartRoutePrefixes = [
-  "/checkout",
-  "/admin/products/create",
-  "/admin/products/edit",
-];
-
-const conditionalCsrfProtection = (req, res, next) => {
-  const isMultipart = multipartRoutePrefixes.some((prefix) => req.path.startsWith(prefix));
-  const contentType = req.headers["content-type"] || "";
-  if (isMultipart && contentType.includes("multipart/form-data")) {
-    return next();
-  }
-  return doubleCsrfProtection(req, res, next);
-};
-
-// Global CSRF Protection for all URL-encoded and JSON POST/PUT/DELETE requests
-app.use(conditionalCsrfProtection);
-
-// Connect to MongoDB
-const connectionString = process.env.MONGODB_CONNECTION_STRING || "mongodb://127.0.0.1:27017/al-rehan-garments";
-mongoose
-  .connect(connectionString)
-  .then(() => {
-    console.log("Successfully connected to MongoDB");
-  })
-  .catch((err) => {
-    console.error("Error connecting to MongoDB:", err.message);
-  });
-
-// Define your routes
-// Order of routes matters: more specific routes should generally come before more general ones.
-app.use(cartRouter); // Contains /cart, /checkout, /add-to-cart etc.
-app.use(wishlistRouter); // Assuming these have their own prefixes or specific routes
-app.use(userRouter); // Contains /user/login, /profile etc.
-app.use(productsRouter); // Contains /admin/* routes and /secondpage
+const { requireSameOrigin, imageUrl } = require("./middlewares/security");
 
 const Product = require("./model/products.models");
 
-app.get("/", async (req, res) => {
-  try {
-    const featuredProducts = await Product.find().sort({ createdAt: -1 }).limit(8);
-    res.render("pages/Main_Site_pages/landingPage", { featuredProducts });
-  } catch (err) {
-    console.error("Error fetching landing page products:", err);
-    res.render("pages/Main_Site_pages/landingPage", { featuredProducts: [] });
+function configuration(env) {
+  const production = env.NODE_ENV === "production" || env.RENDER === "true";
+  const mongoUrl = env.MONGODB_CONNECTION_STRING || env.MONGO_URL;
+  if (production && (!env.SESSION_SECRET || env.SESSION_SECRET.trim().length < 32)) {
+    throw new Error("Set SESSION_SECRET to a random value of at least 32 characters.");
   }
-});
+  if (production && !mongoUrl) throw new Error("Set MONGODB_CONNECTION_STRING.");
+  return {
+    production,
+    mongoUrl: mongoUrl || "mongodb://127.0.0.1:27017/al-rehan-garments",
+    secret: env.SESSION_SECRET || randomBytes(32).toString("hex"),
+    port: Number(env.PORT || 5000),
+  };
+}
 
-// Health check endpoint for Docker / Container Orchestrators
-app.get("/health", (req, res) => {
-  const isDbConnected = mongoose.connection.readyState === 1;
-  const status = isDbConnected ? 200 : 503;
-  res.status(status).json({
-    status: isDbConnected ? "healthy" : "unhealthy",
-    uptime: Math.floor(process.uptime()),
-    database: isDbConnected ? "connected" : "disconnected",
-    timestamp: new Date().toISOString(),
+function createApp({ production, secret, store }) {
+  const app = express();
+  if (production) app.set("trust proxy", 1);
+  app.set("view engine", "ejs");
+  app.set("views", path.join(__dirname, "views"));
+  app.use(require("express-ejs-layouts"));
+  app.set("layout", "layout");
+  app.locals.imageUrl = imageUrl;
+
+  app.use((req, res, next) => {
+    res.locals.nonce = randomBytes(18).toString("base64");
+    next();
   });
-});
+  app.use(helmet({
+    // Include the origin on same-site HTML form submissions, omit it for external links.
+    referrerPolicy: { policy: "same-origin" },
+    strictTransportSecurity: production ? undefined : false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        baseUri: ["'none'"],
+        frameAncestors: ["'none'"],
+        formAction: ["'self'"],
+        scriptSrc: ["'self'", (req, res) => "'nonce-" + res.locals.nonce + "'"],
+        scriptSrcAttr: ["'none'"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "data:", "https://fonts.gstatic.com", "https://cdn.jsdelivr.net", "https://cdnjs.cloudflare.com"],
+        imgSrc: ["'self'", "data:", "blob:", "https://res.cloudinary.com", "https://placehold.co"],
+        upgradeInsecureRequests: production ? [] : null,
+      },
+    },
+  }));
 
-// 404 Page Not Found Handler
-app.use((req, res, next) => {
-  res.status(404).render("pages/Main_Site_pages/error", {
-    title: "Page Not Found",
-    message: "The page you are looking for does not exist or has been moved.",
-    layout: "layout.ejs"
+  app.get(["/health", "/healthz"], (req, res) => {
+    const ready = mongoose.connection.readyState === 1;
+    res.status(ready ? 200 : 503).json({ ready });
   });
-});
+  app.use(express.static(path.join(__dirname, "public"), { index: false }));
+  // Only flat product image filenames are public. Receipts have a separate admin handler.
+  app.get("/uploads/:filename", async (req, res, next) => {
+    const file = req.params.filename;
+    if (!/^[^/\\:\0]+\.(?:jpe?g|webp|png)$/i.test(file)) return next();
+    try {
+      const linked = await Product.exists({ images: { $in: [file, "uploads/" + file, "/uploads/" + file] } });
+      if (!linked) return res.sendStatus(404);
+      res.sendFile(file, { root: path.join(__dirname, "uploads"), dotfiles: "deny" });
+    } catch (error) { next(error); }
+  });
+  app.use(requireSameOrigin);
+  app.use(express.urlencoded({ extended: true, limit: "32kb", parameterLimit: 100 }));
+  app.use(express.json({ limit: "32kb" }));
+  app.use(session({
+    secret, store, resave: false, saveUninitialized: false,
+    cookie: { maxAge: 86400000, httpOnly: true, secure: production, sameSite: "lax" },
+  }));
+  app.use((req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    res.locals.cartCount = req.session.cart?.items?.reduce((n, item) => n + item.quantity, 0) || 0;
+    next();
+  });
 
-// Global Error Handler
-app.use((err, req, res, next) => {
-  // Catch CSRF validation errors
-  if (err === invalidCsrfTokenError || err.code === "EBADCSRFTOKEN" || (err.message && err.message.toLowerCase().includes("csrf"))) {
-    if (req.xhr || (req.headers.accept && req.headers.accept.includes("json"))) {
-      return res.status(403).json({ error: "Invalid or expired security token (CSRF). Please refresh and try again." });
+  app.use(require("./middlewares/csrf.middleware").csrfProtection);
+  app.use(require("./routes/cart.router"));
+  app.use(require("./routes/wishlist.router"));
+  app.use(require("./routes/user.router"));
+  app.use(require("./routes/admin/products.router"));
+  app.get("/", async (req, res, next) => {
+    try {
+      const featuredProducts = await Product.find().sort({ createdAt: -1 }).limit(8).lean();
+      res.render("pages/Main_Site_pages/landingPage", { featuredProducts });
+    } catch (err) { next(err); }
+  });
+  app.use((req, res) => res.status(404).render("pages/Main_Site_pages/error", {
+    title: "Page Not Found", message: "The page you are looking for does not exist or has been moved.",
+  }));
+
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err.status === 413 ? 413 : err.status === 404 ? 404 :
+      err.status === 400 || err.name === "CastError" || err.name === "ValidationError" ? 400 : 500;
+    if (status === 500) console.error("Request failed", req.method, err.name);
+    const message = err.publicMessage || ({
+      400: "Please check the information you entered.",
+      404: "This file was not found.",
+      413: "The upload or request is too large.",
+      500: "Something went wrong. Please try again later.",
+    })[status];
+    if (req.method !== "GET" || req.path.startsWith("/api/")) {
+      return res.status(status).json({ error: message });
     }
-    return res.status(403).render("pages/Main_Site_pages/error", {
-      title: "Security Check Failed",
-      message: "Your session or security token (CSRF) has expired. Please refresh the page and try again.",
-      layout: "layout.ejs",
-    });
-  }
-
-  console.error("Unhandled Server Error:", err);
-  res.status(500).render("pages/Main_Site_pages/error", {
-    title: "Internal Server Error",
-    message: "An internal server error occurred. We are working to fix this as quickly as possible. Please try again shortly.",
-    layout: "layout.ejs"
+    res.status(status).type("text").send(message);
   });
-});
+  return app;
+}
 
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
-  console.log(`Server started on port: ${PORT}`);
-});
+async function start() {
+  const config = configuration(process.env);
+  // Fail startup promptly on a missing Atlas host. Reuse the same client for sessions.
+  await mongoose.connect(config.mongoUrl, { serverSelectionTimeoutMS: 15000 });
+  const topology = await mongoose.connection.db.admin().command({ hello: 1 });
+  if (!topology.setName && topology.msg !== "isdbgrid") {
+    throw new Error("Set MONGODB_CONNECTION_STRING to a replica set or sharded cluster for checkout.");
+  }
+  const store = MongoStore.create({ client: mongoose.connection.getClient(), ttl: 86400 });
+  const app = createApp({ ...config, store });
+  await require("./model/order.model").init();
+  const server = app.listen(config.port, "0.0.0.0", () => console.log("Store listening on port", config.port));
+  process.once("SIGTERM", () => {
+    server.close(() => mongoose.disconnect().catch(() => { process.exitCode = 1; }));
+  });
+}
+
+if (require.main === module) {
+  start().catch(async err => {
+    // Do not write database URIs, credentials or driver errors to deployment logs.
+    console.error("Store startup failed.", err.message.startsWith("Set ") ? err.message : err.name,
+      err.code === "ENOTFOUND" ? "Check Atlas DNS and cluster status." : "");
+    await mongoose.disconnect();
+    process.exitCode = 1;
+  });
+}
+module.exports = { createApp, configuration };

@@ -1,7 +1,7 @@
 <style>
   body {
     font-family: "Inter", sans-serif;
-    background-color: #f8f9fa;
+    background-color: #fcf9f2;
   }
 
   .checkout-card {
@@ -40,15 +40,15 @@
     font-weight: 600;
     color: #212529;
     /* Darker text for accordion headers */
-    background-color: #f8f9fa;
+    background-color: #fcf9f2;
     /* Light background */
     border-bottom: 1px solid rgba(0, 0, 0, 0.125);
   }
 
   .accordion-button:not(.collapsed) {
-    color: #007bff;
+    color: #123d34;
     /* Primary blue when active */
-    background-color: #e7f1ff;
+    background-color: #fcf9f2;
     /* Light blue background when active */
     box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.125);
   }
@@ -61,12 +61,12 @@
   }
 
   .btn-success {
-    background-color: #28a745;
-    border-color: #28a745;
+    background-color: #123d34;
+    border-color: #123d34;
   }
 
   .btn-success:hover {
-    background-color: #218838;
+    background-color: #215849;
     border-color: #1e7e34;
   }
 
@@ -120,17 +120,6 @@
   }
 </style>
 
-<body class="bg-light">
-<% 
-  var totalItems = 0;
-  if (cart && cart.items && cart.items.length > 0) {
-    cart.items.forEach(item => { totalItems += (item.quantity || 0); });
-  }
-  var additionalItemFee = totalItems > 1 ? (totalItems - 1) * 50 : 0;
-  var isFreeShipping = (cart && cart.total >= 5000);
-  var standardShippingFee = isFreeShipping ? 0 : (190 + additionalItemFee);
-  var expressShippingFee = 500 + additionalItemFee;
-%>
   <div class="container my-5">
     <h2 class="text-center mb-4">Checkout</h2>
 
@@ -225,7 +214,7 @@
                       <div class="form-check mb-2">
                         <input class="form-check-input" type="radio" name="delivery" id="deliveryStandard"
                           value="Standard" required checked />
-                        <label class="form-check-label" for="deliveryStandard">Standard (<%= isFreeShipping ? 'FREE' : 'PKR ' + standardShippingFee %>, 3-5 days)</label>
+                        <label class="form-check-label" for="deliveryStandard">Standard (<%= standardShippingFee ? "PKR " + standardShippingFee : "FREE" %>, 3-5 days)</label>
                       </div>
                       <div class="form-check">
                         <input class="form-check-input" type="radio" name="delivery" id="deliveryExpress"
@@ -264,13 +253,13 @@
                         <h6 class="mb-2">EasyPaisa Payment Info</h6>
                         <ul class="list-unstyled mb-3">
                           <li><strong>Account Title:</strong> HASNAT KHALID</li>
-                          <li><strong>Account No:</strong> 03441222667</li>
+                          <li><strong>Account No:</strong> 03457139939</li>
                           <li><strong>Bank:</strong> EasyPaisa Mobile Account</li>
                         </ul>
                         <div class="mb-3">
                           <label for="screenshot" class="form-label">Upload Payment Screenshot</label>
-                          <input type="file" class="form-control" id="screenshot" name="screenshot" accept="image/*"
-                            required />
+                          <input type="file" class="form-control" id="screenshot" name="screenshot" accept="image/png,image/jpeg,image/webp" disabled />
+                          <small>JPEG, PNG or WebP up to 5 MB. Your payment will be reviewed before confirmation.</small>
                         </div>
                       </div>
                     </form>
@@ -288,23 +277,9 @@
                 <% cart.items.forEach(item=> { %>
                   <li class="list-group-item d-flex justify-content-between align-items-center">
                     <div class="d-flex align-items-center">
-                      <% 
-                        let itemImg = 'https://placehold.co/50x60/f0f0f0/333333?text=No+Img';
-                        if (Array.isArray(item.picture) && item.picture.length > 0 && item.picture[0]) {
-                          itemImg = item.picture[0].startsWith('http') ? item.picture[0] : (item.picture[0].startsWith('/') ? item.picture[0] : '/uploads/' + item.picture[0]);
-                        } else if (typeof item.picture === 'string' && item.picture.trim() !== '') {
-                          itemImg = item.picture.startsWith('http') ? item.picture : (item.picture.startsWith('/') ? item.picture : '/uploads/' + item.picture);
-                        }
-                      %>
-                      <img src="<%= itemImg %>"
-                        onerror="this.onerror=null;this.src='https://placehold.co/50x60/f0f0f0/333333?text=No+Img';"
+                      <img src="<%= imageUrl(item.picture) %>"
                         alt="<%= item.title %>" class="product-item-img me-2" />
-                      <div>
-                        <%= item.title %> (x<%= item.quantity %>)
-                        <% if (item.size) { %>
-                          <div class="small text-muted"><span class="badge bg-light text-dark border">Size: <%= item.size %></span></div>
-                        <% } %>
-                      </div>
+                      <%= item.title %><%= item.size ? " · " + item.size : "" %> (x<%= item.quantity %>)
                     </div>
                     <span>PKR <%= (item.price * item.quantity).toFixed(2) %></span>
                   </li>
@@ -315,8 +290,8 @@
                       <span>PKR <%= (cart.total || 0).toFixed(2) %></span>
                     </li>
                     <li class="list-group-item d-flex justify-content-between">
-                      Shipping (<span id="deliveryMethodSummary">Standard</span>)
-                      <span id="shippingFeeSummary"><%= isFreeShipping ? 'FREE' : 'PKR ' + standardShippingFee %></span>
+                      <span>Shipping (<span id="deliveryMethodSummary">Standard</span>)</span>
+                      <span id="shippingFeeSummary"><%= standardShippingFee ? "PKR " + standardShippingFee : "FREE" %></span>
                     </li>
                     <li class="list-group-item total-box d-flex justify-content-between">
                       <strong>Total</strong>
@@ -339,13 +314,11 @@
       <div class="modal-content text-center p-4">
         <div class="modal-body">
           <i class="fas fa-check-circle fa-5x text-success mb-3 animate__animated animate__bounceIn"></i>
-          <h4>Order Placed Successfully!</h4>
-          <p class="text-muted mb-2">Thank you for your purchase. Your order has been placed.</p>
-          <div class="alert alert-light border p-2 my-3">
-            <span class="small text-muted d-block mb-1">Your Order Tracking ID:</span>
-            <strong id="confirmedOrderId" class="fs-5 font-monospace text-dark d-block"></strong>
-          </div>
-          <p class="small text-muted mb-0">Please save this Tracking ID to track your order status.</p>
+          <h4 id="orderConfirmedModalLabel">Order received</h4>
+          <p>Your order is pending review. Save this tracking ID.</p>
+          <strong class="d-block mb-3" id="placedOrderId"></strong>
+          <a class="btn btn-dark" href="/track-order">Track order</a>
+          <a class="btn btn-outline-dark" href="/secondpage">Continue shopping</a>
         </div>
       </div>
     </div>
@@ -356,11 +329,7 @@
     <div id="customAlert" class="alert-message"></div>
   </div>
 
-  <!-- Bootstrap JS (bundle includes Popper) -->
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
-    xintegrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
-    crossorigin="anonymous"></script>
-  <script>
+  <script nonce="<%= nonce %>">
     // Custom Alert Function
     function showAlert(message, type = "success") {
       const alertBox = document.getElementById("customAlert");
@@ -401,12 +370,12 @@
     const shippingFeeSummary = document.getElementById("shippingFeeSummary");
     const totalSummary = document.getElementById("totalSummary");
 
-    let currentShippingFee = <%= typeof standardShippingFee !== 'undefined' ? standardShippingFee : 0 %>; // Default to Standard shipping
+    let currentShippingFee = <%= standardShippingFee %>; // Default to Standard shipping
 
     // EJS variable for cart subtotal - this will be replaced by server-side data
     const cartSubtotal = parseFloat("<%= (cart && cart.total) ? cart.total : 0 %>") || 0;
-    const serverStandardFee = <%= typeof standardShippingFee !== 'undefined' ? standardShippingFee : 0 %>;
-    const serverExpressFee = <%= typeof expressShippingFee !== 'undefined' ? expressShippingFee : 500 %>;
+    const serverStandardFee = <%= standardShippingFee %>;
+    const serverExpressFee = <%= expressShippingFee %>;
 
     // Show/hide EasyPaisa section and update shipping/total
     document.querySelectorAll('input[name="payment"]').forEach((el) => {
@@ -430,7 +399,7 @@
           currentShippingFee = serverExpressFee;
           deliveryMethodSummary.textContent = "Express";
         }
-        shippingFeeSummary.textContent = currentShippingFee === 0 ? "FREE" : `PKR ${currentShippingFee}`;
+        shippingFeeSummary.textContent = currentShippingFee ? `PKR ${currentShippingFee}` : "FREE";
         updateOrderTotal();
         validateForms();
       });
@@ -442,7 +411,10 @@
     };
 
     // Validate forms
+    let submitting = false;
     const validateForms = () => {
+      screenshotInput.disabled = !easypaisaRadio.checked;
+      screenshotInput.required = easypaisaRadio.checked;
       // Check HTML5 validity for each form
       const isShippingValid = shippingForm.checkValidity();
       const isDeliverySelected = deliveryForm.checkValidity();
@@ -454,7 +426,7 @@
       }
 
       // Enable/disable Place Order button
-      placeOrderBtn.disabled = !(
+      placeOrderBtn.disabled = submitting || !(
         isShippingValid &&
         isDeliverySelected &&
         isPaymentSelected &&
@@ -481,7 +453,10 @@
         return;
       }
 
+      submitting = true;
+      placeOrderBtn.disabled = true;
       const formData = new FormData();
+      formData.append("checkoutKey", "<%= cart.checkoutKey %>");
 
       // Append shipping info
       formData.append("name", document.getElementById("name").value);
@@ -526,28 +501,26 @@
         const data = await response.json(); // Assuming JSON response from backend
 
         if (response.ok) {
-          if (data.readableOrderId) {
-            const confirmedEl = document.getElementById("confirmedOrderId");
-            if (confirmedEl) confirmedEl.textContent = data.readableOrderId;
-          }
           const orderConfirmedModal = new bootstrap.Modal(
             document.getElementById("orderConfirmedModal")
           );
+          document.getElementById('placedOrderId').textContent = data.readableOrderId;
+          document.querySelectorAll('#cartCount, #mobileCartCount').forEach(badge => badge.textContent = '0');
           orderConfirmedModal.show();
-
-          setTimeout(() => {
-            window.location.href = "/track-order";
-          }, 4500);
         } else {
+          submitting = false;
+          validateForms();
+          if (response.status === 401) { window.location.href = '/user/login'; return; }
           showAlert(
             data.error || "Failed to place order. Please try again.",
             "error"
           );
         }
       } catch (error) {
-        console.error("Error placing order:", error);
+        submitting = false;
+        validateForms();
         showAlert(
-          "An unexpected error occurred while placing your order.",
+          "Check your order history before retrying.",
           "error"
         );
       }
@@ -563,4 +536,3 @@
       updateOrderTotal(); // Call to set initial total with default shipping
     });
   </script>
-</body>

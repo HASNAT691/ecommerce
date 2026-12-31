@@ -1,7 +1,7 @@
 <style>
     body {
         font-family: 'Inter', sans-serif;
-        background-color: #f8f9fa;
+        background-color: #fcf9f2;
     }
 
     .product-card-detail {
@@ -11,37 +11,15 @@
         padding: 2rem;
     }
 
-    .product-image-carousel {
-        background-color: #f8f9fa;
-        border-radius: 0.75rem;
-        overflow: hidden;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        min-height: 450px;
-    }
-
-    .product-image-carousel .carousel-inner {
-        width: 100%;
-    }
-
-    .product-image-carousel .carousel-item {
-        background-color: #f8f9fa;
-        text-align: center;
-    }
-
     .product-image-carousel .carousel-item img {
-        max-width: 100%;
-        max-height: 650px;
-        width: auto;
-        height: auto;
-        object-fit: contain;
+        width: 100%;
+        height: 500px;
+        object-fit: cover;
         border-radius: 0.75rem;
-        margin: 0 auto;
     }
 
     .product-image-carousel .carousel-indicators button {
-        background-color: #0d6efd;
+        background-color: #123d34;
         width: 10px;
         height: 10px;
         border-radius: 50%;
@@ -95,11 +73,12 @@
     }
 </style>
 
-<div class="container my-5">
+<div class="container my-5 ar-detail" data-catalog>
+    <nav class="ar-crumb" aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/secondpage">Shop</a> / <%= product.title %></nav>
     <div class="product-card-detail">
         <div class="row g-5">
             <div class="col-md-7">
-                <div id="productImageCarousel" class="carousel slide product-image-carousel" data-bs-ride="carousel">
+                <div id="productImageCarousel" class="carousel slide product-image-carousel" data-bs-interval="false">
 
                     <% if (product.images && product.images.length > 0) { %>
                         <div class="carousel-indicators">
@@ -112,7 +91,7 @@
                         <div class="carousel-inner">
                             <% product.images.forEach((img, i)=> { %>
                                 <div class="carousel-item <%= i === 0 ? 'active' : '' %>">
-                                    <img src="<%= img.startsWith('http') ? img : '/uploads/' + img %>" class="d-block w-100"
+                                    <img src="<%= imageUrl(img) %>" class="d-block w-100"
                                         alt="Product Image <%= i + 1 %>">
                                 </div>
                                 <% }) %>
@@ -131,7 +110,7 @@
                             </button>
                         <% } %>
                     <% } else { %>
-                        <img src="/images/placeholder.jpg" class="img-fluid" alt="No Image Available">
+                        <img src="/images/no-product.svg" class="img-fluid" alt="No Image Available">
                     <% } %>
 
                 </div>
@@ -141,38 +120,32 @@
                 <h1 class="mb-3">
                     <%= product.title %>
                 </h1>
-                <p class="product-detail-price">PKR <%= (product.price || 0).toLocaleString() %>
+                <p class="product-detail-price">PKR <%= product.price.toLocaleString() %>
                 </p>
                 <p class="product-stock <%= product.inStock > 0 ? 'text-success' : 'text-danger' %>">
                     <i class="fas <%= product.inStock > 0 ? 'fa-check-circle' : 'fa-times-circle' %> me-2"></i>
                     <%= product.inStock > 0 ? 'In Stock' : 'Out of Stock' %> (<span id="stockCount"><%= product.inStock %></span> available)
                 </p>
 
-                <h5 class="mb-2">Description:</h5>
+                <h5 class="mb-2">Product details</h5>
                 <p class="text-muted">
                     <%= product.description || "No description available." %>
                 </p>
 
                 <% if (product.sizes && product.sizes.length > 0) { %>
                     <div class="mb-4">
-                        <h5 class="mb-2">Available Sizes:</h5>
+                        <h5 class="mb-2">Choose size</h5>
                         <% product.sizes.forEach(size=> { %>
-                            <button type="button" class="size-button" data-size="<%= size %>">
+                            <button type="button" class="size-button" aria-pressed="false" data-size="<%= size %>">
                                 <%= size %>
                             </button>
                             <% }) %>
                     </div>
                 <% } %>
 
-                <div class="mb-3 d-flex align-items-center gap-3">
-                    <label class="fw-bold">Quantity:</label>
-                    <div class="input-group" style="width: 130px;">
-                        <button class="btn btn-outline-dark" type="button" id="qtyMinusBtn">-</button>
-                        <input type="number" id="detailQuantity" class="form-control text-center" value="1" min="1" max="<%= product.inStock %>">
-                        <button class="btn btn-outline-dark" type="button" id="qtyPlusBtn">+</button>
-                    </div>
-                </div>
-
+                <label class="mb-3">Quantity
+                    <input class="form-control" id="bagQuantity" type="number" value="1" min="1" step="1" max="<%= Math.max(1, product.inStock) %>">
+                </label>
                 <div class="d-grid gap-2">
                     <button class="btn btn-dark btn-lg btn-add-to-cart" id="addToCartBtn"
                         data-product-id="<%= product._id %>" <%= product.inStock === 0 ? 'disabled' : '' %>>
@@ -187,6 +160,7 @@
                         <i class="far fa-heart me-2"></i>Add to Wishlist
                     </button>
                 </div>
+                <p class="ar-delivery"><i class="bi bi-truck"></i>Free standard delivery from PKR 5,000. <a href="/shipping-policy">Details</a></p>
             </div>
         </div>
     </div>
@@ -200,18 +174,18 @@
                     <div class="col">
                         <div class="card h-100 product-card">
                             <% if (similarProduct.images && similarProduct.images.length > 0) { %>
-                                <img src="<%= similarProduct.images[0].startsWith('http') ? similarProduct.images[0] : '/uploads/' + similarProduct.images[0] %>" class="card-img-top"
+                                <img src="<%= imageUrl(similarProduct.images[0]) %>" class="card-img-top"
                                     alt="<%= similarProduct.title %>" style="height: 250px; object-fit: cover;"
-                                    onerror="this.onerror=null;this.src='https://placehold.co/400x500/f0f0f0/333333?text=No+Image';">
+>
                             <% } else { %>
-                                <img src="https://placehold.co/400x500/f0f0f0/333333?text=No+Image"
+                                <img src="/images/no-product.svg"
                                     class="card-img-top" alt="No Image Available" style="height: 250px; object-fit: cover;">
                             <% } %>
                             <div class="card-body text-center">
                                 <h5 class="card-title text-truncate" style="font-size: 1rem;">
                                     <%= similarProduct.title %>
                                 </h5>
-                                <p class="card-text text-muted">PKR <%= (similarProduct.price || 0).toLocaleString() %>
+                                <p class="card-text text-muted">PKR <%= similarProduct.price.toLocaleString() %>
                                 </p>
                                 <a href="/product/<%= similarProduct._id %>"
                                     class="btn btn-sm btn-dark text-uppercase">View Details</a>
@@ -231,7 +205,7 @@
     <div id="customAlert" class="alert-message"></div>
 </div>
 
-<script>
+<script nonce="<%= nonce %>">
     // Custom Alert Function (replaces window.alert)
     function showAlert(message, type = "success") {
         let alertContainer = document.querySelector('.alert-message-container');
@@ -247,13 +221,13 @@
             alertBox = document.createElement('div');
             alertBox.id = 'customAlert';
             alertBox.className = 'alert-message';
-            alertBox.style.cssText = 'background-color: #28a745; color: white; padding: 15px 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); display: none; opacity: 0; transition: opacity 0.5s ease-in-out;';
+            alertBox.style.cssText = 'background-color: #123d34; color: white; padding: 15px 20px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); display: none; opacity: 0; transition: opacity 0.5s ease-in-out;';
             alertContainer.appendChild(alertBox);
         }
 
         alertBox.textContent = message;
 
-        if (type === 'success') { alertBox.style.backgroundColor = '#28a745'; alertBox.style.color = 'white'; }
+        if (type === 'success') { alertBox.style.backgroundColor = '#123d34'; alertBox.style.color = 'white'; }
         else if (type === 'error') { alertBox.style.backgroundColor = '#dc3545'; alertBox.style.color = 'white'; }
         else if (type === 'info') { alertBox.style.backgroundColor = '#17a2b8'; alertBox.style.color = 'white'; }
         else if (type === 'warning') { alertBox.style.backgroundColor = '#ffc107'; alertBox.style.color = '#343a40'; }
@@ -267,23 +241,6 @@
         }, 3000);
     }
 
-    // Quantity Stepper Logic
-    const qtyInput = document.getElementById('detailQuantity');
-    const minusBtn = document.getElementById('qtyMinusBtn');
-    const plusBtn = document.getElementById('qtyPlusBtn');
-
-    if (minusBtn && plusBtn && qtyInput) {
-        minusBtn.addEventListener('click', () => {
-            let current = parseInt(qtyInput.value, 10) || 1;
-            if (current > 1) qtyInput.value = current - 1;
-        });
-        plusBtn.addEventListener('click', () => {
-            let current = parseInt(qtyInput.value, 10) || 1;
-            let max = parseInt(qtyInput.getAttribute('max'), 10) || 999;
-            if (current < max) qtyInput.value = current + 1;
-        });
-    }
-
     // Add to Cart Logic
     document.getElementById('addToCartBtn').addEventListener('click', async function () {
         const productId = this.dataset.productId;
@@ -292,16 +249,12 @@
             return;
         }
 
-        // Size check: if sizes exist, user must select one
-        const sizeButtons = document.querySelectorAll('.size-button');
-        const selectedSizeBtn = document.querySelector('.size-button.selected');
-        if (sizeButtons.length > 0 && !selectedSizeBtn) {
-            showAlert("Please choose an available size before adding to bag.", "warning");
-            return;
-        }
-        const size = selectedSizeBtn ? selectedSizeBtn.dataset.size : null;
-        const quantity = parseInt(qtyInput ? qtyInput.value : 1, 10) || 1;
-
+        const size = document.querySelector('.size-button.selected')?.dataset.size || null;
+        if (!size && document.querySelector('.size-button')) return showAlert("Please choose a size.", "warning");
+        const units = document.getElementById('bagQuantity');
+        if (!units.reportValidity() || !units.value) return;
+        const quantity = Number(units.value);
+        this.disabled = true;
         try {
             const response = await fetch('/add-to-cart', {
                 method: 'POST',
@@ -311,7 +264,7 @@
             const data = await response.json();
             if (response.ok) {
                 showAlert('Product added to cart!', 'success');
-                
+
                 // Sync cart badges
                 const cartCountEl = document.getElementById('cartCount');
                 if (cartCountEl) cartCountEl.textContent = data.cartCount;
@@ -323,16 +276,14 @@
         } catch (error) {
             console.error('Error adding to cart:', error);
             showAlert('An unexpected error occurred.', 'error');
-        }
+        } finally { this.disabled = false; }
     });
 
     // Add to Wishlist Logic
     document.querySelector('.add-to-wishlist').addEventListener('click', async function (e) {
         e.preventDefault();
         const productId = this.dataset.productId;
-        const title = this.dataset.productTitle;
-        const price = this.dataset.productPrice;
-        const picture = this.dataset.productPicture;
+
 
         try {
             const response = await fetch('/add-to-wishlist', {
@@ -341,7 +292,7 @@
                     'Content-Type': 'application/json',
                     'Accept': 'application/json'
                 },
-                body: JSON.stringify({ productId, title, price, picture })
+                body: JSON.stringify({ productId })
             });
 
             if (response.status === 401) {
@@ -368,7 +319,11 @@
     // Size selection logic
     document.querySelectorAll('.size-button').forEach(button => {
         button.addEventListener('click', function () {
-            document.querySelectorAll('.size-button').forEach(btn => btn.classList.remove('selected'));
+            document.querySelectorAll('.size-button').forEach(btn => {
+                btn.classList.remove('selected');
+                btn.setAttribute('aria-pressed','false');
+            });
+            this.setAttribute('aria-pressed','true');
             this.classList.add('selected');
         });
     });

@@ -47,6 +47,7 @@
               method="POST"
               action="/admin/categories/edit/<%= category._id %>"
               novalidate>
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
 
           <!-- Category name -->
           <div class="mb-3">
@@ -109,9 +110,8 @@
   </div>
 
   <!-- Bootstrap bundle -->
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-  <script>
+  <script nonce="<%= nonce %>">
     // ── Bootstrap validation ──────────────────────────────────────
     (function () {
       'use strict';

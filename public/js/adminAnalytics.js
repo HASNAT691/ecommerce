@@ -101,11 +101,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (data.categoriesList && data.categoriesList.length > 0) {
             data.categoriesList.forEach(cat => {
                 const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td><strong>${cat.name}</strong></td>
-                    <td>${cat.productCount} products</td>
-                    <td>PKR ${cat.revenue.toLocaleString()}</td>
-                `;
+                tr.insertCell().textContent = cat.name;
+                tr.insertCell().textContent = cat.productCount + " products";
+                tr.insertCell().textContent = "PKR " + cat.revenue.toLocaleString();
                 categoriesTableBody.appendChild(tr);
             });
         } else {
@@ -122,12 +120,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (data.salesList && data.salesList.length > 0) {
             data.salesList.forEach(sale => {
                 const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td>${sale.title}</td>
-                    <td>${sale.quantity}</td>
-                    <td>PKR ${sale.revenue.toLocaleString()}</td>
-                    <td><span class="badge bg-light text-dark">${sale.region}</span></td>
-                `;
+                tr.insertCell().textContent = sale.title;
+                tr.insertCell().textContent = sale.quantity;
+                tr.insertCell().textContent = "PKR " + sale.revenue.toLocaleString();
+                tr.insertCell().textContent = sale.region;
                 salesTableBody.appendChild(tr);
             });
         } else {

@@ -89,7 +89,7 @@
         <% categories.forEach(cat=> { %>
         <option
           value="<%= cat._id %>"
-          data-subs="<%= cat.subcategories.join('|') %>"
+          data-subs="<%= productCategorySubcategories(cat).join('|') %>"
         >
           <%= cat.categoryName %>
         </option>
@@ -104,7 +104,7 @@
     </div>
 
     <label class="form-label d-block mb-3">Available sizes (comma-separated)
-      <input class="form-control" type="text" name="sizes" placeholder="S, M, L">
+      <input class="form-control" type="text" name="sizes" placeholder="S, M, L or EU 39, EU 40, EU 41">
     </label>
     <!-- Featured -->
     <div class="form-check form-switch mb-4 ms-5">

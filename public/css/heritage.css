@@ -9,6 +9,9 @@
   content:""; position:absolute; inset:0 0 0 auto; width:54%; z-index:-1;
   background:linear-gradient(90deg,var(--pine),#123d34a8 35%,#0a271f20),url('/images/collections.jpg') right 18%/202% auto no-repeat;
 }
+.ar-banner--footwear::before {
+  background:linear-gradient(90deg,var(--pine),#123d3490 28%,#0a271f15),url('/images/footwear.jpg') center 58%/cover no-repeat;
+}
 .ar-banner .ar-shell { padding-block:clamp(30px,3.3vw,70px); }
 .ar-kicker { display:flex; gap:12px; align-items:center; letter-spacing:.22em; text-transform:uppercase; font:600 11px/1.6 var(--sans); color:#eccb90; margin-bottom:12px; }
 .ar-kicker .ar-ornament { color:inherit; width:66px; }
@@ -102,6 +105,7 @@
   .ar-auth .ar-portrait { display:none; }
   .ar-store #content .ar-account { padding:30px 0; }
   .ar-banner::before { width:68%; opacity:.65; background-size:auto,auto 235%; background-position:center,right top; }
+  .ar-banner--footwear::before { background-size:auto,cover; background-position:center,center 58%; }
   .ar-store .ar-banner h1 { width:90%; }
   .ar-kicker { font-size:10px; gap:8px; letter-spacing:.18em; }
   .ar-kicker .ar-ornament { width:46px; }

@@ -75,7 +75,7 @@
       <select name="category" id="catSel" class="form-select" required>
         <option value="">Select category</option>
         <% categories.forEach(cat=> { %>
-          <option value="<%= cat._id %>" data-subs="<%= cat.subcategories.join('|') %>" <%=product.category &&
+          <option value="<%= cat._id %>" data-footwear="<%= cat.categoryName.toLowerCase() === "footwear" %>" data-subs="<%= productCategorySubcategories(cat).join('|') %>" <%=product.category &&
             (product.category._id || product.category).toString()===cat._id.toString() ? 'selected' : '' %>>
             <%= cat.categoryName %>
           </option>
@@ -97,7 +97,7 @@
     </div>
 
     <label class="form-label d-block mb-3">Available sizes (comma-separated)
-      <input class="form-control" type="text" name="sizes" placeholder="S, M, L" value="<%= (product.sizes || []).join(', ') %>">
+      <input class="form-control" type="text" name="sizes" placeholder="S, M, L or EU 39, EU 40, EU 41" value="<%= (product.sizes || []).join(', ') %>">
     </label>
     <!-- Featured toggle -->
     <div class="form-check form-switch mb-4 ms-2">
@@ -141,6 +141,9 @@
     const opt = catSel.selectedOptions[0];
     if (!opt) { subWrap.style.display = "none"; return; }
     const arr = (opt.dataset.subs || "").split("|").filter(Boolean);
+    const footwear = opt.dataset.footwear === "true";
+    newInp.closest(".input-group").hidden = footwear;
+    if (footwear) document.querySelectorAll('[name="newSubcategories"]').forEach(input => input.remove());
     render(arr);
   }
   catSel.addEventListener("change", loadSubs);

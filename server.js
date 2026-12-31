@@ -9,6 +9,7 @@ const mongoose = require("mongoose");
 const { requireSameOrigin, imageUrl } = require("./middlewares/security");
 
 const Product = require("./model/products.models");
+const catalog = require("./services/catalog");
 
 function configuration(env) {
   const production = env.NODE_ENV === "production" || env.RENDER === "true";
@@ -33,6 +34,9 @@ function createApp({ production, secret, store }) {
   app.use(require("express-ejs-layouts"));
   app.set("layout", "layout");
   app.locals.imageUrl = imageUrl;
+  app.locals.catalogCategories = catalog.catalogCategories;
+  app.locals.footwearAudiences = catalog.footwearAudiences;
+  app.locals.productCategorySubcategories = catalog.productCategorySubcategories;
 
   app.use((req, res, next) => {
     res.locals.nonce = randomBytes(18).toString("base64");
@@ -84,7 +88,7 @@ function createApp({ production, secret, store }) {
     res.set("Cache-Control", "private, no-store");
     res.locals.currentPath = req.path;
     res.locals.pageLabel = ({
-      "/secondpage": req.query.search ? "Search" : (typeof req.query.category === "string" && req.query.category) || "Collections",
+      "/secondpage": req.query.search ? "Search" : (typeof req.query.category === "string" && catalog.canonicalCategoryName(req.query.category)) || "Collections",
       "/user/login": "Sign in", "/user/register": "Create account", "/profile": "My account",
       "/cart": "Shopping bag", "/checkout": "Checkout", "/wishlist": "Wishlist", "/track-order": "Track order",
       "/about-us": "Our story", "/privacy-policy": "Privacy", "/terms-conditions": "Terms",
@@ -137,6 +141,7 @@ async function start() {
   if (!topology.setName && topology.msg !== "isdbgrid") {
     throw new Error("Set MONGODB_CONNECTION_STRING to a replica set or sharded cluster for checkout.");
   }
+  await catalog.ensureCatalogCategories();
   const store = MongoStore.create({ client: mongoose.connection.getClient(), ttl: 86400 });
   const app = createApp({ ...config, store });
   await Promise.all([require("./model/order.model").init(), require("./model/order-email.model").init()]);

@@ -94,9 +94,11 @@ body.ar-store { margin:0; color:var(--ink); background:var(--cream); font: 400 1
 .ar-fabric { display:block; width:100%; height:100%; background-image:url('/images/collections.jpg'); background-size:auto 202%; transition:transform .55s; }
 .ar-fabric-0 { background-position:6% top; }
 .ar-fabric-1 { background-position:94% top; }
-.ar-fabric-2 { background-position:6% bottom; }
+
 .ar-fabric-3 { background-position:94% bottom; }
-.ar-collection:hover .ar-fabric { transform:scale(1.045); }
+.ar-footwear-photo { display:block; width:100%; height:100%; object-fit:cover; object-position:center; transition:transform .55s; }
+.ar-collection:hover :is(.ar-fabric,.ar-footwear-photo) { transform:scale(1.045); }
+.ar-category-note { display:block; text-align:center; font-size:12px; letter-spacing:.08em; color:#70644e; margin-top:6px; }
 .ar-category-label { display:flex; align-items:center; justify-content:center; gap:14px; font:600 clamp(23px,2vw,36px)/1.15 var(--serif); padding-top:18px; }
 .ar-category-label i { color:var(--gold); font-size:14px; }
 .ar-latest { border-top:1px solid var(--line); }

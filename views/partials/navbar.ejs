@@ -1,9 +1,9 @@
 <%
   const links = [
     ['New Arrivals','/secondpage?sort=newest'],
-    ['Stitched','/secondpage?category=Stitched'],
+    ['Stitched','/secondpage?category=Stitched',['Kurtis','CoOrd','Shirts']],
     ['Unstitched','/secondpage?category=Unstitched',['2-Piece','3-Piece','Embroidered']],
-    ['Ready to Wear','/secondpage?category=Ready-to-Wear',['Kurtis','CoOrd','Shirts']],
+    ['Footwear','/secondpage?category=Footwear',footwearAudiences],
     ['Kids','/secondpage?category=Kids']
   ];
   const collections = {
@@ -54,10 +54,10 @@
     <button class="ar-tool ar-close" data-close aria-label="Close search"><i class="bi bi-x-lg"></i></button>
     <h2 id="searchHeading">Search the collection</h2>
     <form action="/secondpage" method="get">
-      <input type="search" name="search" placeholder="Search by fabric, style or product" aria-label="Search products" value="<%= locals.search || '' %>" maxlength="100" autofocus required>
+      <input type="search" name="search" placeholder="Search by style, fabric or footwear" aria-label="Search products" value="<%= locals.search || '' %>" maxlength="100" autofocus required>
       <button class="ar-tool" aria-label="Submit search"><i class="bi bi-arrow-right"></i></button>
     </form>
-    <div class="ar-suggest"><% for (const term of ['Lawn','Embroidered','Stitched','Kids']) { %><a href="/secondpage?search=<%= term %>"><%= term %></a><% } %></div>
+    <div class="ar-suggest"><% for (const term of ['Lawn','Embroidered','Stitched','Footwear','Kids']) { %><a href="/secondpage?search=<%= term %>"><%= term %></a><% } %></div>
   </dialog>
   <dialog class="ar-dialog ar-drawer" id="arDrawer" aria-label="Store menu">
     <button class="ar-tool ar-close" data-close aria-label="Close menu"><i class="bi bi-x-lg"></i></button>

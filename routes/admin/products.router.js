@@ -11,6 +11,7 @@ const OrderEmail = require("../../model/order-email.model");
 const { mailSettings } = require("../../services/order-email");
 const { carrierTrackingUrl } = require("../../services/courier-tracking");
 const { literalSearch, validId, passwordAllowed } = require("../../services/validation");
+const catalog = require("../../services/catalog");
 
 const Admin = require("../../model/login.model");
 const Product = require("../../model/products.models"); // Assuming your model file is products.model.js
@@ -199,7 +200,7 @@ async function saveProduct(req, res, next) {
     const product = req.params.id ? await Product.findById(req.params.id) : new Product();
     if (!product) return res.status(404).send("Product not found.");
     const { title, description, price, inStock, category, isFeatured } = req.body;
-    const subs = asList(req.body.subcategories);
+    let subs = asList(req.body.subcategories);
     const extra = asList(req.body.newSubcategories);
     const sizes = [...new Set(asList(req.body.sizes).flatMap(value =>
       typeof value === "string" ? value.split(",").map(s => s.trim()).filter(Boolean) : [null]))];
@@ -216,6 +217,11 @@ async function saveProduct(req, res, next) {
     }
     const cat = await Category.findById(category);
     if (!cat) return res.status(400).send("Please select an existing category.");
+    if (catalog.canonicalCategoryName(cat.categoryName) === "Footwear") {
+      const audience = subs.length === 1 && catalog.footwearAudience(subs[0]);
+      if (!audience || extra.length) return res.status(400).send("Select Men or Women for footwear.");
+      subs = [audience];
+    }
     const remove = asList(req.body.removeImages);
     const images = product.images.map(image => remove.includes(image) ? null : image);
     const replacements = req.images.filter(file => file.name !== "files");
@@ -296,7 +302,12 @@ router.get("/admin/categories/create", isAdminAuthenticated, (req, res) => {
 router.post("/admin/categories/create", isAdminAuthenticated, async (req, res) => {
   try {
     const { categoryName, subcategories } = req.body;
-    const category = new Category({ categoryName, subcategories: asList(subcategories).filter(Boolean) });
+    if (typeof categoryName !== "string" || !categoryName.trim()) return res.status(400).send("Enter a category name.");
+    const name = catalog.canonicalCategoryName(categoryName.trim());
+    if (["Stitched", "Footwear"].includes(name)) {
+      return res.status(409).send("Use the existing Stitched or Footwear collection.");
+    }
+    const category = new Category({ categoryName: name, subcategories: asList(subcategories).filter(Boolean) });
     await category.save();
     res.redirect("/admin/categories");
   } catch (error) {
@@ -307,6 +318,10 @@ router.post("/admin/categories/create", isAdminAuthenticated, async (req, res) =
 
 router.post("/admin/categories/delete/:id", isAdminAuthenticated, async (req, res) => {
   try {
+    const category = await Category.findById(req.params.id);
+    if (category && ["Stitched", "Footwear"].includes(catalog.canonicalCategoryName(category.categoryName))) {
+      return res.status(409).send("This storefront collection cannot be deleted.");
+    }
     if (await Product.exists({ category: req.params.id })) {
       return res.status(409).send("Move the products in this category before deleting it.");
     }
@@ -341,7 +356,13 @@ router.post("/admin/categories/edit/:id", isAdminAuthenticated, async (req, res)
       return res.status(404).send("Category not found");
     }
 
-    category.categoryName = req.body.categoryName; // Assuming field is categoryName
+    if (typeof req.body.categoryName !== "string" || !req.body.categoryName.trim()) return res.status(400).send("Enter a category name.");
+    const previousName = catalog.canonicalCategoryName(category.categoryName);
+    const nextName = catalog.canonicalCategoryName(req.body.categoryName.trim());
+    if (previousName !== nextName && [previousName, nextName].some(name => ["Stitched", "Footwear"].includes(name))) {
+      return res.status(409).send("Stitched and Footwear are fixed storefront collections.");
+    }
+    category.categoryName = nextName;
 
     // Ensure subcategories is an array and filter out empty strings
     if (Array.isArray(req.body.subcategories)) {
@@ -355,6 +376,9 @@ router.post("/admin/categories/edit/:id", isAdminAuthenticated, async (req, res)
       category.subcategories = [];
     }
 
+    if (nextName === "Footwear") {
+      category.subcategories = [...new Set([...catalog.footwearAudiences, ...category.subcategories])];
+    }
     await category.save();
     return res.redirect("/admin/categories");
   } catch (error) {
@@ -615,22 +639,28 @@ router.post("/api/track-order", trackingLimiter, async (req, res, next) => {
 
 router.get(["/secondpage", "/api/products"], async (req, res, next) => {
   try {
-    const { category = "", subcategory = "", sort = "newest", search = "" } = req.query;
+    let { category = "", subcategory = "", sort = "newest", search = "" } = req.query;
     if ([category, subcategory, search, sort].some(v => typeof v !== "string" || v.length > 100)) {
       return res.status(400).json({ error: "Invalid product filters." });
     }
     const query = {};
+    category = catalog.canonicalCategoryName(category.trim());
     if (category) {
-      const categoryName = /^un-?stitched$/i.test(category) ? /^un-?stitched$/i :
-        /^ready[ -]?to[ -]?wear$/i.test(category) ? /^ready[ -]?to[ -]?wear$/i : literalSearch(category, true);
-      const found = await Category.findOne({ categoryName });
-      query.category = found?._id || { $in: [] };
+      const matches = await Category.find({ categoryName: catalog.categoryNamePattern(category) }).select("_id");
+      query.category = { $in: matches.map(cat => cat._id) };
     }
-    if (subcategory) query.subcategories = literalSearch(subcategory);
+    if (subcategory) {
+      if (category === "Footwear") {
+        const audience = catalog.footwearAudience(subcategory.trim());
+        if (!audience) return res.status(400).json({ error: "Choose Men or Women for footwear." });
+        subcategory = audience;
+        query.subcategories = catalog.footwearAudiencePattern(audience);
+      } else query.subcategories = literalSearch(subcategory);
+    }
     if (search.trim()) {
       const term = literalSearch(search.trim());
       query.$or = [{ title: term }, { description: term }, { subcategories: term }];
-      const categories = await Category.find({ categoryName: term }).select("_id");
+      const categories = await Category.find({ categoryName: catalog.catalogSearchPattern(search.trim()) }).select("_id");
       if (categories.length) query.$or.push({ category: { $in: categories.map(c => c._id) } });
     }
     const sortBy = sort === "price_asc" ? { price: 1 } : sort === "price_desc" ? { price: -1 } : { createdAt: -1 };

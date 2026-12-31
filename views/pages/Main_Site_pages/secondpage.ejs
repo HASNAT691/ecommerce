@@ -1,5 +1,6 @@
 <%
-  const categories = ['Kids','Stitched','Unstitched','Ready-to-Wear','Summer Collection','Winter Collection','Formal Fabrics','Occasion Wear'];
+  const categories = catalogCategories;
+  const isFootwear = category === 'Footwear';
   function pageLink(page) {
     const params = new URLSearchParams({page});
     if (search) params.set('search',search);
@@ -11,18 +12,27 @@
 %>
 <%- include('../../partials/pageHeading', {
   section: search ? 'Search' : 'The collection',
-  heading: search ? 'Results for “' + search + '”' : subcategory || category || (locals.isNew ? 'New Arrivals' : 'All Products')
+  footwearBanner: isFootwear,
+  heading: search ? 'Results for “' + search + '”' : (isFootwear && subcategory ? subcategory + "'s Footwear" : subcategory || category) || (locals.isNew ? 'New Arrivals' : 'All Products')
 }) %>
 <main class="ar-shell ar-shop">
   <form class="ar-filters" action="/secondpage" method="get" id="catalogFilters">
     <% if(search){ %><input type="hidden" name="search" value="<%= search %>"><% } %>
-    <% if(subcategory){ %><input type="hidden" name="subcategory" value="<%= subcategory %>"><% } %>
+    <% if(subcategory && !isFootwear){ %><input type="hidden" name="subcategory" value="<%= subcategory %>"><% } %>
     <label><span>Category</span>
       <select name="category" id="categorySelect">
         <option value="">All categories</option>
         <% for(const c of categories){ %><option value="<%= c %>" <%= category===c?'selected':'' %>><%= c %></option><% } %>
       </select>
     </label>
+    <% if (isFootwear) { %>
+      <label><span>Shop for</span>
+        <select name="subcategory" id="footwearAudience">
+          <option value="">All footwear</option>
+          <% for(const audience of footwearAudiences){ %><option value="<%= audience %>" <%= audience===subcategory?"selected":"" %>><%= audience %></option><% } %>
+        </select>
+      </label>
+    <% } %>
     <label><span>Sort by</span>
       <select name="sort" id="sortSelect">
         <option value="newest" <%= sort==='newest'?'selected':'' %>>Newest</option>
@@ -32,7 +42,7 @@
     </label>
     <noscript><button type="submit">Apply filters</button></noscript>
     <% if(search || category || subcategory){ %><a href="/secondpage">Clear filters</a><% } %>
-    <span class="ar-count"><%= totalProducts %> <%= totalProducts===1 ? 'piece':'pieces' %></span>
+    <span class="ar-count"><%= totalProducts %> <%= totalProducts===1 ? 'product':'products' %></span>
   </form>
   <% if (products.length) { %>
     <%- include('../../partials/products', { products }) %>
@@ -40,8 +50,8 @@
     <div class="ar-empty">
       <%- include('../../partials/ornament') %>
       <h2>No Products Found</h2>
-      <p>Try a different fabric or browse the full collection.</p>
-      <a class="ar-cta ar-solid" href="/secondpage">View all products <i class="bi bi-arrow-right"></i></a>
+      <p><%= isFootwear ? "Browse all footwear or check back as new styles arrive." : "Try a different style or browse the full collection." %></p>
+      <a class="ar-cta ar-solid" href="<%= isFootwear && subcategory ? "/secondpage?category=Footwear" : "/secondpage" %>"><%= isFootwear && subcategory ? "View all footwear" : "View all products" %> <i class="bi bi-arrow-right"></i></a>
     </div>
   <% } %>
   <% if(totalPages > 1) { %>

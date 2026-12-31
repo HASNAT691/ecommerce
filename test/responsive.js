@@ -29,7 +29,12 @@ async function check() {
         for (const width of [320,390,768,1024,1280]) {
           await page.setViewportSize({width,height:850});
           const extra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-          if (extra > 1) failures.push({path, width, extra});
+          if (extra > 1) {
+            const outside = await page.evaluate(() => Array.from(document.querySelectorAll('body *'))
+              .filter(node => node.getBoundingClientRect().right > innerWidth + 1)
+              .slice(0, 6).map(node => node.tagName + '.' + node.className));
+            failures.push({path, width, extra, outside});
+          }
         }
         console.log('Measured', path);
       }

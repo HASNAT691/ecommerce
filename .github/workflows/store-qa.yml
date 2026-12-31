@@ -1,11 +1,12 @@
 name: Store review
 on:
   push:
-    branches: [codex/al-rehan-storefront]
+    branches: [codex/al-rehan-storefront, main]
 permissions:
   contents: read
 jobs:
   test:
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -24,3 +25,42 @@ jobs:
       - name: Stock and checkout transactions on an isolated replica set
         if: success() || failure()
         run: docker compose --profile qa run --rm --build qa
+  live:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Wait for Render and check the public store
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const pause = require('node:timers/promises').setTimeout;
+          const origin = 'https://ecommerce-z5gg.onrender.com';
+          async function get(path) {
+            const res = await fetch(origin + path, {signal:AbortSignal.timeout(45000)});
+            assert.equal(res.status, 200, path);
+            return res.text();
+          }
+          async function check() {
+            for (let i=0; i<24; i++) {
+              await pause(15000);
+              try {
+                const home = await get('/');
+                if (!home.includes('/css/heritage.css')) continue;
+                assert.match(home,/Threads of /);
+                assert.equal(JSON.parse(await get('/health')).ready,true);
+                console.log('Store and database ready');
+                for (const url of ['/secondpage?category=Stitched','/user/login','/track-order','/about-us','/shipping-policy','/admin/login']) {
+                  const page = await get(url);
+                  assert.match(page,/\/css\/heritage\.css/);
+                  assert.match(page,/<h1\b/);
+                  console.log('OK',url);
+                }
+                assert.ok((await get('/css/heritage.css')).includes('.ar-banner'));
+                return;
+              } catch (error) { console.log('Waiting for store',error.name, error.cause?.code || ''); }
+            }
+            throw Error('Could not verify the public storefront within the release window');
+          }
+          check().catch(error => { console.error(error.message); process.exitCode=1; });
+          NODE

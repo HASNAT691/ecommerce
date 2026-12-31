@@ -1,0 +1,36 @@
+<% const r=order.returnRequest; const cash=v=>'PKR '+Number(v||0).toFixed(2); const base='/admin/orders/'+order._id; %>
+<div class="d-flex gap-2 flex-wrap mb-3"><a class="btn btn-outline-primary" href="/admin/returns">Back to returns</a><a class="btn btn-outline-primary" href="<%= base %>">View order</a></div>
+<% if(error){ %><div class="alert alert-danger" role="alert"><%= error %></div><% } %>
+<div class="fulfillment-grid">
+  <div>
+    <section class="order-panel mb-3"><h2>#<%= order.readableOrderId %> · <%= r.type %></h2><p><span class="badge text-bg-light"><%= r.status %></span> · <%= order.shippingAddress?.name %></p><p class="text-break"><%= r.reason %></p>
+      <h3 class="h5">Requested items</h3><div class="table-responsive"><table class="table"><thead><tr><th>Product</th><th>Units</th><th>Value</th></tr></thead><tbody><% for(const line of r.lines){ const item=order.items.find(i=>String(i._id)===String(line.itemId)); %><tr><td><%= item?.title||'Item' %> <%= item?.size||'' %></td><td><%= line.quantity %></td><td><%= cash((item?.price||0)*line.quantity) %></td></tr><% } %></tbody></table></div><p><strong>Merchandise refund limit: <%= cash(refundLimit) %></strong></p>
+      <% if(r.status==='Refunded'){ %><p>Refund recorded: <strong><%= cash(r.refundAmount) %></strong></p><% } %>
+      <% if(r.resolutionReference){ %><p class="text-break">Internal reference: <%= r.resolutionReference %></p><% } %>
+      <% if(r.restockedAt){ %><p class="text-success">Returned units restored to stock.</p><% } %>
+    </section>
+    <section class="order-panel"><h2>Return history</h2><ol class="order-history"><% for(const event of r.history||[]){ %><li><strong><%= event.status %></strong><small><%= new Date(event.at).toLocaleString('en-PK',{timeZone:'Asia/Karachi'}) %></small><% if(event.note){ %><p class="text-break"><%= event.note %></p><% } %></li><% } %></ol></section>
+  </div>
+  <section class="order-panel">
+    <h2>Manage request</h2>
+    <% if(!allowed.length){ %><p>This request is closed.</p><% } %>
+    <% if(allowed.includes('Approved')){ %><p>Review the reason and arrange the return with the customer.</p><form method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="expectedStatus" value="<%= r.status %>"><button class="btn btn-primary w-100 mb-3" name="status" value="Approved">Approve return</button></form><% } %>
+    <% if(allowed.includes('Received')){ %><p>Mark received only after the items physically arrive and have been inspected.</p><form method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="expectedStatus" value="<%= r.status %>"><button class="btn btn-primary w-100 mb-3" name="status" value="Received">Mark items received</button></form><% } %>
+    <% if(r.status==='Received'){ %>
+      <form method="post">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="expectedStatus" value="<%= r.status %>">
+        <% if(r.type==='Refund'){ %>
+          <p>Send the refund outside the site after inspection and record the completed transfer here. No money is transferred by this form.</p>
+          <% if(!paymentRecorded){ %><div class="alert alert-warning">No verified or collected payment is recorded. Review manually before refunding.</div><% } %>
+          <label class="form-label" for="amount">Refund amount (PKR)</label><input class="form-control mb-3" type="number" min=".01" max="<%= Math.min(refundLimit,order.total) %>" step=".01" value="<%= Math.min(refundLimit,order.total) %>" id="amount" name="amount" required>
+        <% } else { %><p>Arrange and record the replacement shipment and adjust replacement stock manually. This form does not book shipments.</p><% } %>
+        <label for="note" class="form-label">Transfer / replacement reference (internal)</label><input class="form-control mb-3" name="note" id="note" maxlength="500" required>
+        <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="completed" value="yes" required> I have completed this action outside the system.</label>
+        <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="restock" value="yes"> Return all requested units to available stock (inspected and resellable).</label>
+        <button class="btn btn-primary w-100" name="status" value="<%= r.type==='Refund'?'Refunded':'Exchanged' %>" <%= r.type==='Refund'&&!paymentRecorded?'disabled':'' %>>Record completed <%= r.type.toLowerCase() %></button>
+      </form>
+    <% } %>
+    <% if(allowed.includes('Rejected')){ %><hr><form method="post"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="expectedStatus" value="<%= r.status %>"><label class="form-label" for="rejection">Reason for rejection (visible to customer)</label><textarea id="rejection" name="note" class="form-control mb-2" maxlength="500" minlength="3" required></textarea><button class="btn btn-outline-danger w-100" name="status" value="Rejected">Reject request</button></form><% } %>
+  </section>
+</div>
+

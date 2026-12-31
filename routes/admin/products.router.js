@@ -9,6 +9,7 @@ const { parseImages, saveProductImage, sendReceipt } = require("../../services/u
 const { updateFulfillment, paymentState, permitted } = require("../../services/order-fulfillment");
 const OrderEmail = require("../../model/order-email.model");
 const { mailSettings } = require("../../services/order-email");
+const { carrierTrackingUrl } = require("../../services/courier-tracking");
 const { literalSearch, validId, passwordAllowed } = require("../../services/validation");
 
 const Admin = require("../../model/login.model");
@@ -107,142 +108,16 @@ router.get("/admin/dashboard", isAdminAuthenticated, async (req, res) => {
   }
 });
 
-// Analytics page render
-router.get("/admin/analytics", isAdminAuthenticated, (req, res) => {
-  res.render("pages/Admin_Pages/analytics", { layout: "admin-layout.ejs" });
-});
-
-// Analytics API for dynamic Chart.js stats
-router.get("/admin/api/analytics", isAdminAuthenticated, async (req, res) => {
+const { salesAnalytics } = require("../../services/sales-analytics");
+router.get("/admin/analytics", isAdminAuthenticated, async (req, res, next) => {
   try {
-    const sixMonthsAgo = new Date();
-    sixMonthsAgo.setDate(1);
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
-    sixMonthsAgo.setHours(0, 0, 0, 0);
-
-    // 1. Sales Performance (Last 6 months)
-    const salesData = await Order.aggregate([
-      { $match: { orderDate: { $gte: sixMonthsAgo }, status: { $ne: 'Cancelled' } } },
-      {
-        $group: {
-          _id: { year: { $year: '$orderDate' }, month: { $month: '$orderDate' } },
-          revenue: { $sum: '$total' },
-          count: { $sum: 1 }
-        }
-      },
-      { $sort: { '_id.year': 1, '_id.month': 1 } }
-    ]);
-
-    // 2. User Growth (Last 6 months)
-    const userData = await User.aggregate([
-      { $match: { createdAt: { $gte: sixMonthsAgo } } },
-      {
-        $group: {
-          _id: { year: { $year: '$createdAt' }, month: { $month: '$createdAt' } },
-          count: { $sum: 1 }
-        }
-      },
-      { $sort: { '_id.year': 1, '_id.month': 1 } }
-    ]);
-
-    // 3. Product Categories Performance
-    const categoryData = await Order.aggregate([
-      { $match: { status: { $ne: 'Cancelled' } } },
-      { $unwind: '$items' },
-      {
-        $lookup: {
-          from: 'products',
-          localField: 'items.productId',
-          foreignField: '_id',
-          as: 'productDetails'
-        }
-      },
-      { $unwind: '$productDetails' },
-      {
-        $lookup: {
-          from: 'categories',
-          localField: 'productDetails.category',
-          foreignField: '_id',
-          as: 'categoryDetails'
-        }
-      },
-      { $unwind: '$categoryDetails' },
-      {
-        $group: {
-          _id: '$categoryDetails.categoryName',
-          productCount: { $addToSet: '$items.productId' },
-          revenue: { $sum: { $multiply: ['$items.price', '$items.quantity'] } },
-          quantitySold: { $sum: '$items.quantity' }
-        }
-      }
-    ]);
-
-    // 4. Sales Data List (recent items sold)
-    const recentSales = await Order.find({ status: { $ne: 'Cancelled' } })
-      .sort({ orderDate: -1 })
-      .limit(10)
-      .lean();
-
-    const salesList = [];
-    recentSales.forEach(order => {
-      order.items.forEach(item => {
-        salesList.push({
-          title: item.title,
-          quantity: item.quantity,
-          revenue: item.price * item.quantity,
-          region: order.shippingAddress.city || "Pakistan"
-        });
-      });
-    });
-
-    // 5. Build dynamic monthly labels and sync records
-    const labels = [];
-    const salesValues = [];
-    const userValues = [];
-
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(1);
-      d.setMonth(d.getMonth() - i);
-      const label = d.toLocaleString('en-US', { month: 'short' });
-      labels.push(label);
-
-      const matchYear = d.getFullYear();
-      const matchMonth = d.getMonth() + 1;
-
-      const saleMatch = salesData.find(s => s._id.year === matchYear && s._id.month === matchMonth);
-      salesValues.push(saleMatch ? saleMatch.revenue : 0);
-
-      const userMatch = userData.find(u => u._id.year === matchYear && u._id.month === matchMonth);
-      userValues.push(userMatch ? userMatch.count : 0);
-    }
-
-    // 6. Format Category List
-    const allCategories = await Category.find().lean();
-    const categoriesList = allCategories.map(cat => {
-      const match = categoryData.find(c => c._id === cat.categoryName);
-      return {
-        name: cat.categoryName,
-        productCount: match ? match.productCount.length : 0,
-        revenue: match ? match.revenue : 0
-      };
-    });
-
-    res.json({
-      success: true,
-      labels,
-      salesValues,
-      userValues,
-      categoriesList,
-      salesList
-    });
-
-  } catch (error) {
-    console.error("API Analytics Error:", error.name);
-    res.status(500).json({ error: "Failed to gather analytics data" });
-  }
+    res.render("pages/Admin_Pages/analytics", {layout:"admin-layout.ejs",data:await salesAnalytics(req.query.range)});
+  } catch (err) { next(err); }
 });
-
+router.get("/admin/api/analytics", isAdminAuthenticated, async (req, res, next) => {
+  try { res.json({success:true,...await salesAnalytics(req.query.range)}); }
+  catch (err) { next(err); }
+});
 // --- ADMIN PRODUCTS MANAGEMENT ---
 
 /* GET all products with sort / filter / search */
@@ -598,7 +473,7 @@ router.get("/admin/orders/:id", isAdminAuthenticated, async (req, res, next) => 
       OrderEmail.find({ orderId: order._id }).select("event audience state").sort({ createdAt: -1 }).lean()
     ]);
     res.render("pages/Admin_Pages/admin-order-detail", { layout: "admin-layout.ejs", order, owner, emails,
-      emailEnabled: Boolean(mailSettings()), nextStatuses: permitted(order), paymentState: paymentState(order) });
+      carrierTrackingUrl: carrierTrackingUrl(order.courier?.name), emailEnabled: Boolean(mailSettings()), emailTestMode: /@resend\.dev(?:>|$)/i.test(mailSettings()?.sender || ""), nextStatuses: permitted(order), paymentState: paymentState(order) });
   } catch (err) { next(err); }
 });
 
@@ -804,3 +679,6 @@ router.get("/product/:id", async (req, res) => {
 });
 
 module.exports = router;
+
+
+

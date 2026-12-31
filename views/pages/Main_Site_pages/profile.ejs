@@ -85,6 +85,7 @@
                     <button class="btn btn-sm btn-outline-primary" data-profile-action="viewOrderDetails" data-record="<%= order._id %>">
                       View Details
                     </button>
+                    <% if (order.status==='Delivered') { %><a class="btn btn-sm btn-outline-primary mt-2" href="/orders/<%= order._id %>/return"><%= order.returnRequest?.status ? 'Return: '+order.returnRequest.status : 'Return / exchange' %></a><% } %>
                   </div>
                 </div>
                 <% }); %>
@@ -454,6 +455,15 @@
             if (order.courier) {
               line('Courier: ' + order.courier.name, 'h6');
               line('Tracking number: ' + order.courier.trackingNumber);
+              if (order.courier.trackingUrl) {
+                const carrierLink = document.createElement('a');
+                carrierLink.href = order.courier.trackingUrl;
+                carrierLink.target = '_blank';
+                carrierLink.rel = 'noopener noreferrer';
+                carrierLink.className = 'btn btn-outline-primary d-block mb-2';
+                carrierLink.textContent = 'Track on Leopards';
+                orderDetailsContent.appendChild(carrierLink);
+              }
             }
             const invoice = document.createElement('a');
             invoice.className = 'btn btn-outline-primary mb-3';
@@ -669,3 +679,6 @@
     if (location.hash === '#orders') document.getElementById('v-pills-orders-tab')?.click();
   });
 </script>
+
+
+

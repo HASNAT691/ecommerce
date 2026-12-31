@@ -2,7 +2,8 @@ const { randomUUID } = require("node:crypto");
 const OrderEmail = require("../model/order-email.model");
 
 const emailAddress = value => typeof value === "string" && value.length <= 254 && /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(value);
-const storeUrl = "https://ecommerce-z5gg.onrender.com";
+const { brandEmail, money, storeUrl } = require("./email-template");
+const { carrierTrackingUrl } = require("./courier-tracking");
 const DAY = 86400000;
 
 function mailSettings(env = process.env) {
@@ -19,25 +20,50 @@ function emailJobs(order, event, customerEmail, settings) {
   const id = order.readableOrderId;
   const reference = "Order #" + id;
   const state = event === "Received" ? "received" : event.toLowerCase();
-  const message = [
-    "Your Al-Rehan Garments order " + reference + " has been " + state + ".",
-    "Total: PKR " + Number(order.total).toFixed(2),
-    order.paymentMethod === "COD" ? "Payment method: Cash on delivery." : "Payment method: EasyPaisa.",
-    event === "Received" && order.paymentMethod === "EasyPaisa" ? "Your payment receipt is awaiting verification." : "",
-    event === "Shipped" ? "Courier: " + order.courier.name + "\nTracking number: " + order.courier.trackingNumber : "",
-    "View your order: " + storeUrl + "/profile#orders",
-    "Order status: " + storeUrl + "/track-order#" + encodeURIComponent(id),
-  ].filter(Boolean).join("\n\n");
+  const returnEvent = event.startsWith("Return");
+  const returnStatus = returnEvent ? event.slice(6) : null;
+  const heading = returnEvent ? "Return " + returnStatus.toLowerCase() : ({
+    Received:"Order received", Confirmed:"Order confirmed", Shipped:"Your parcel is on its way",
+    Delivered:"Order delivered", Cancelled:"Order cancelled"
+  })[event] || reference;
+  const description = returnEvent
+    ? "Your " + (order.returnRequest?.type || "return").toLowerCase() + " request for " + reference + " is now " + returnStatus.toLowerCase() + ". Sign in to review the details."
+    : "Your Al-Rehan Garments " + reference + " has been " + state + "." +
+      (event === "Received" && order.paymentMethod === "EasyPaisa" ? " Your payment receipt is awaiting verification." : "");
+  const actions = [
+    {label:"View your order",url:storeUrl + "/profile#orders"},
+    {label:"Track order",url:storeUrl + "/track-order#" + encodeURIComponent(id)}
+  ];
+  const facts = [
+    ["Order total", money(order.total)],
+    ["Payment method", order.paymentMethod === "COD" ? "Cash on delivery" : "EasyPaisa"],
+    ["Order status", order.status || event]
+  ];
+  if (order.courier?.trackingNumber && !returnEvent) {
+    facts.push(["Courier",order.courier.name], ["Tracking number",order.courier.trackingNumber]);
+    const url = carrierTrackingUrl(order.courier.name);
+    if (url && event==="Shipped") actions.push({label:"Open carrier tracking",url});
+  }
+  if (returnEvent) {
+    facts.push(["Return status",returnStatus]);
+    if (returnStatus === "Refunded") facts.push(["Refund recorded", money(order.returnRequest.refundAmount)]);
+  }
+  const message = [description, ...facts.map(([label,value]) => label + ": " + value), ...actions.map(action => action.label + ": " + action.url)].join("\n\n");
   const jobs = [];
   if (emailAddress(customerEmail)) jobs.push({ orderId: order._id, event, audience: "customer",
-    to: customerEmail, subject: "Al-Rehan Garments | " + reference + " " + state, text: message });
-  if (event === "Received" && settings.admin) jobs.push({ orderId: order._id, event, audience: "admin",
-    to: settings.admin, subject: "New order | " + reference,
-    text: reference + " requires review.\nTotal: PKR " + Number(order.total).toFixed(2) +
-      "\nOpen the admin dashboard: " + storeUrl + "/admin/orders/" + order._id });
+    to: customerEmail, subject: "Al-Rehan Garments | " + reference + " " + (returnEvent ? "return " + returnStatus.toLowerCase() : state),
+    text: message, html:brandEmail({heading,description,order,actions,facts,showItems:event==="Received"}) });
+  if ((event === "Received" || event === "ReturnRequested") && settings.admin) {
+    const adminHeading = returnEvent ? "New return request" : "New order";
+    const adminDescription = reference + " requires review.";
+    const adminActions = [{label:"Review in admin",url:storeUrl + "/admin/orders/" + order._id}];
+    jobs.push({ orderId: order._id, event, audience: "admin",
+      to: settings.admin, subject: adminHeading + " | " + reference,
+      text: [adminDescription, ...facts.map(([label,value]) => label + ": " + value), ...adminActions.map(action => action.label + ": " + action.url)].join("\n\n"),
+      html: brandEmail({heading:adminHeading,description:adminDescription,order,actions:adminActions,facts,showItems:event==="Received"}) });
+  }
   return jobs;
 }
-
 async function enqueueOrderEmail(order, event, customerEmail, session, settings = mailSettings()) {
   const jobs = emailJobs(order, event, customerEmail, settings);
   if (jobs.length) await OrderEmail.insertMany(jobs, { session });
@@ -59,7 +85,7 @@ async function processEmail(settings, send = fetch, now = () => new Date()) {
         method: "POST",
         headers: { Authorization: "Bearer " + settings.key, "Content-Type": "application/json",
           "Idempotency-Key": "al-rehan-order-" + job._id },
-        body: JSON.stringify({ from: settings.sender, to: [job.to], subject: job.subject, text: job.text }),
+        body: JSON.stringify({ from: settings.sender, to: [job.to], subject: job.subject, text: job.text, ...(job.html ? { html: job.html } : {}) }),
         signal: AbortSignal.timeout(15000),
       });
       accepted = response.ok;
@@ -93,3 +119,6 @@ function startEmailWorker(settings = mailSettings()) {
 }
 
 module.exports = { mailSettings, emailJobs, enqueueOrderEmail, processEmail, startEmailWorker };
+
+
+

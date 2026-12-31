@@ -124,7 +124,7 @@ async function check() {
     const detail = '/admin/orders/' + cod._id;
     await audit(['/admin/dashboard','/admin/orders',detail,detail+'/invoice','/admin/products','/admin/products/create',
       '/admin/products/edit/'+product._id,'/admin/categories','/admin/categories/create',
-      '/admin/categories/edit/'+category._id,'/admin/customers','/admin/customers/'+user._id+'/orders','/admin/analytics']);
+      '/admin/categories/edit/'+category._id,'/admin/customers','/admin/customers/'+user._id+'/orders','/admin/analytics','/admin/returns']);
     await page.setViewportSize({width:390,height:844});
     await visit('/admin/orders?status=Pending');
     assert.ok(await page.isVisible('#pendingAlertCount'));
@@ -132,11 +132,12 @@ async function check() {
     await visit(detail);
     await page.getByRole('button',{name:'Confirm order'}).click();
     await page.waitForSelector('#trackingNumber');
-    await page.fill('#courier','Sample Courier');
+    await page.fill('#courier','Leopards Courier');
     await page.fill('#trackingNumber','QA-002');
     await page.getByRole('button',{name:'Mark as shipped'}).click();
     await page.waitForSelector('[name="paymentCollected"]');
     assert.ok((await page.textContent('.tracking-facts')).includes('QA-002'));
+    assert.ok(await page.getByRole('link',{name:'Track on Leopards'}).isVisible());
     await page.check('[name="paymentCollected"]');
     await page.getByRole('button',{name:'Mark as delivered'}).click();
     await page.getByText('This order is closed.').waitFor();
@@ -150,6 +151,33 @@ async function check() {
     await page.getByLabel('Open admin menu').click();
     await page.locator('#adminMenu.show').waitFor();
     await page.getByLabel('Close menu').click();
+    await audit(['/admin/analytics?range=7','/admin/returns']);
+    await visit('/user/login');
+    await page.fill('#email',user.email); await page.fill('#password',password);
+    await page.click('form[action="/user/login"] button[type=submit]');
+    const own='/orders/'+cod._id+'/return';
+    await audit([own]);
+    await page.fill('input[type="number"]','1');
+    await page.fill('#returnReason','The garment does not fit as expected.');
+    await page.check('input[name="condition"]');
+    await page.getByRole('button',{name:'Submit request'}).click();
+    await page.getByText('Request history').waitFor();
+    assert.equal(cod.returnRequest.status,'Requested');
+    await visit('/admin/login');
+    await page.fill('#loginUsername',admin.username);await page.fill('#loginPassword',password);
+    await page.click('form[action="/admin/login"] button');
+    await audit(['/admin/returns',detail+'/return']);
+    await visit(detail+'/return');
+    await page.getByRole('button',{name:'Approve return'}).click();
+    await page.getByRole('button',{name:'Mark items received'}).click();
+    await page.fill('#note','QA-REFUND');
+    await page.check('input[name="completed"]');
+    await page.check('input[name="restock"]');
+    await page.getByRole('button',{name:'Record completed refund'}).click();
+    await page.getByText('This request is closed.').waitFor();
+    assert.equal(cod.returnRequest.status,'Refunded');
+    await audit(['/admin/analytics?range=7',detail+'/return']);
+    console.log('Return request and refund controls, responsive analytics and carrier link passed');
     assert.deepEqual(failures, []);
   } finally {
     if (browser) await browser.close();
@@ -158,3 +186,4 @@ async function check() {
   }
 }
 check().catch(error => { console.error(error); process.exitCode = 1; });
+

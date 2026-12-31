@@ -1,0 +1,34 @@
+<%- include('../../partials/pageHeading',{heading:"Returns & exchanges",section:"My account"}) %>
+<div class="ar-shell ar-space" style="max-width:900px">
+  <a href="/profile#orders" class="btn btn-outline-primary mb-3">Back to my orders</a>
+  <section class="order-panel p-4 border bg-white">
+    <h2>Order #<%= order.readableOrderId %></h2>
+    <p class="text-secondary">Delivered: <%= deliveryDate ? new Date(deliveryDate).toLocaleDateString('en-PK',{timeZone:'Asia/Karachi'}) : 'Date unavailable' %></p>
+    <% if (error) { %><div class="alert alert-danger" role="alert"><%= error %></div><% } %>
+    <% const r = order.returnRequest; if (r?.status) { %>
+      <p><strong><%= r.type %> request</strong> <span class="badge text-bg-light"><%= r.status %></span></p>
+      <p class="text-break"><%= r.reason %></p>
+      <h3 class="h5">Requested items</h3>
+      <ul><% for (const line of r.lines) { const item=order.items.find(i=>String(i._id)===String(line.itemId)); %><li><%= item?.title||'Item' %> <%= item?.size ? '('+item.size+')' : '' %> × <%= line.quantity %></li><% } %></ul>
+      <% if (r.status==='Refunded') { %><p><strong>Refund recorded: PKR <%= r.refundAmount.toFixed(2) %></strong></p><% } %>
+      <h3 class="h5">Request history</h3>
+      <ol><% for (const event of r.history||[]) { %><li class="mb-2"><strong><%= event.status %></strong> — <%= new Date(event.at).toLocaleString('en-PK',{timeZone:'Asia/Karachi'}) %><% if(event.note){ %><p class="mb-0 text-break"><%= event.note %></p><% } %></li><% } %></ol>
+      <p class="mb-0">For arrangements and updates, contact store support via the <a href="/return-policy">returns policy</a>.</p>
+    <% } else if (eligible) { %>
+      <p>Choose the items you want to return within seven days of delivery. One online request per order. Contact support for additional requests.</p>
+      <form method="post" action="/orders/<%= order._id %>/return">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <div class="mb-3"><label for="returnType" class="form-label">Request type</label><select name="type" id="returnType" class="form-select" required><option value="Refund">Return for refund</option><option value="Exchange">Exchange</option></select></div>
+        <fieldset class="mb-3"><legend class="h5">Items to return</legend>
+          <% for(const item of order.items){ %><div class="d-flex align-items-center gap-3 py-3 border-bottom"><img src="<%= imageUrl(item.picture) %>" width="54" height="72" alt="" style="object-fit:cover"><div class="flex-grow-1"><label for="qty-<%= item._id %>"><strong><%= item.title %></strong></label><small class="d-block">Ordered <%= item.quantity %> · PKR <%= item.price %> each<%= item.size?' · '+item.size:'' %></small></div><input class="form-control" style="max-width:85px" id="qty-<%= item._id %>" aria-label="Quantity of <%= item.title %> to return" name="quantities[<%= item._id %>]" type="number" min="0" max="<%= item.quantity %>" value="0" required></div><% } %>
+        </fieldset>
+        <label for="returnReason" class="form-label">Reason for return</label><textarea name="reason" class="form-control mb-3" id="returnReason" rows="4" minlength="10" maxlength="1000" required placeholder="Describe the item issue or preferred exchange. Do not include payment details."></textarea>
+        <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="condition" value="yes" required> I have read the <a href="/return-policy">return policy</a> and understand that staff will inspect the items before approval.</label>
+        <button class="btn btn-primary">Submit request</button>
+      </form>
+    <% } else { %>
+      <p>This order is not eligible for a new online request. Returns are available within seven days of recorded delivery. If the delivery date is missing or you need assistance, contact support via the <a href="/return-policy">return policy</a>.</p>
+    <% } %>
+  </section>
+</div>
+

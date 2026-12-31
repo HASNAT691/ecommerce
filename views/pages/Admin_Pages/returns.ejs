@@ -1,0 +1,11 @@
+<section class="order-panel">
+  <div class="d-flex justify-content-between flex-wrap gap-3 align-items-center mb-3"><div><h2 class="mb-1">Return requests</h2><p class="text-secondary mb-0"><%= rows %> matching requests</p></div>
+    <form class="d-flex gap-2" method="get"><select class="form-select" name="status" aria-label="Return status"><option value="">All statuses</option><% for(const s of returnStates){ %><option value="<%= s %>" <%= s===filter?'selected':'' %>><%= s %></option><% } %></select><button class="btn btn-primary">Filter</button></form>
+  </div>
+  <div class="table-responsive"><table class="table studio-list"><thead><tr><th>Order</th><th>Customer</th><th>Requested</th><th>Type</th><th>Status</th><th>Refund</th><th></th></tr></thead><tbody>
+    <% if(!orders.length){ %><tr><td colspan="7" class="text-center text-secondary py-4">No matching returns.</td></tr><% } %>
+    <% for(const order of orders){ const r=order.returnRequest; %><tr><td><a href="/admin/orders/<%= order._id %>/return">#<%= order.readableOrderId %></a></td><td><%= order.shippingAddress?.name %></td><td><%= new Date(r.requestedAt).toLocaleDateString('en-PK',{timeZone:'Asia/Karachi'}) %></td><td><%= r.type %></td><td><span class="badge text-bg-light"><%= r.status %></span></td><td><%= r.status==='Refunded'?'PKR '+r.refundAmount.toFixed(2):'—' %></td><td><a class="btn btn-sm btn-outline-primary" href="/admin/orders/<%= order._id %>/return">Review</a></td></tr><% } %>
+  </tbody></table></div>
+  <div class="d-flex align-items-center justify-content-between"><% if(page>1){ %><a class="btn btn-outline-primary" href="?status=<%= encodeURIComponent(filter) %>&page=<%= page-1 %>">Previous</a><% }else{ %><span></span><% } %><span>Page <%= page %> of <%= pages %></span><% if(page<pages){ %><a class="btn btn-outline-primary" href="?status=<%= encodeURIComponent(filter) %>&page=<%= page+1 %>">Next</a><% }else{ %><span></span><% } %></div>
+</section>
+

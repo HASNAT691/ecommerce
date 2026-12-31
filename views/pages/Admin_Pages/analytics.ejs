@@ -1,87 +1,44 @@
-    <div class="content-container">
-        <div class="container">
-            <!-- Row 1: Sales and User Stats -->
-            <div class="row">
-                <!-- Sales Performance Chart -->
-                <div class="col-md-6">
-                    <div class="section">
-                        <h2>Sales Performance</h2>
-                        <div class="chart-container">
-                            <canvas id="salesChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- User Growth Chart -->
-                <div class="col-md-6">
-                    <div class="section">
-                        <h2>User Growth</h2>
-                        <div class="chart-container">
-                            <canvas id="userGrowthChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Row 2: Product Categories Table and Product Performance Chart -->
-            <div class="row">
-                <!-- Product Categories Table -->
-                <div class="col-md-6">
-                    <div class="section">
-                        <h2>Product Categories</h2>
-                        <div class="table-responsive"><table class="table table-bordered data-table">
-                            <thead>
-                                <tr>
-                                    <th>Category</th>
-                                    <th>Products</th>
-                                    <th>Revenue</th>
-                                </tr>
-                            </thead>
-                            <tbody id="categoriesTableBody">
-                                <tr>
-                                    <td colspan="3" class="text-center text-muted">Loading categories data...</td>
-                                </tr>
-                            </tbody>
-                        </table></div>
-                    </div>
-                </div>
-
-                <!-- Product Performance Chart -->
-                <div class="col-md-6">
-                    <div class="section">
-                        <h2>Product Performance</h2>
-                        <div class="chart-container">
-                            <canvas id="productPerformanceChart"></canvas>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Row 3: Sales Data Table -->
-            <div class="row">
-                <div class="col-md-12">
-                    <div class="section">
-                        <h2>Sales Data</h2>
-                        <div class="table-responsive"><table class="table table-bordered data-table">
-                            <thead>
-                                <tr>
-                                    <th>Product</th>
-                                    <th>Quantity Sold</th>
-                                    <th>Revenue</th>
-                                    <th>Region</th>
-                                </tr>
-                            </thead>
-                            <tbody id="salesTableBody">
-                                <tr>
-                                    <td colspan="4" class="text-center text-muted">Loading sales records...</td>
-                                </tr>
-                            </tbody>
-                        </table></div>
-                    </div>
-                </div>
-            </div>
-
+<% const cash = value => 'PKR ' + Number(value||0).toLocaleString('en-PK',{maximumFractionDigits:2}); %>
+<div class="analytics-workspace">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div><h2 class="mb-1">Sales overview</h2><p class="text-secondary mb-0">Orders placed <%= data.start || 'from the beginning' %> through <%= data.end %> (Pakistan time).</p></div>
+    <form method="get" action="/admin/analytics" class="d-flex gap-2 align-items-center">
+      <label class="visually-hidden" for="range">Date range</label>
+      <select name="range" id="range" class="form-select"><% for (const n of [7,30,90,365,0]) { %><option value="<%= n || 'all' %>" <%= data.days===n?'selected':'' %>><%= n?'Last '+n+' days':'All time' %></option><% } %></select><button class="btn btn-primary">Apply</button>
+    </form>
+  </div>
+  <div class="studio-stats analytics-kpis">
+    <a href="/admin/orders?status=Delivered"><i class="bi bi-graph-up-arrow"></i><span>Net recorded revenue</span><strong><%= cash(data.netRevenue) %></strong><small>Collected / verified less refunds</small></a>
+    <a href="/admin/orders?status=Pending"><i class="bi bi-hourglass-split"></i><span>Pending orders</span><strong><%= data.counts.Pending %></strong><small>Awaiting confirmation</small></a>
+    <a href="/admin/orders?status=Delivered"><i class="bi bi-check-circle"></i><span>Delivered orders</span><strong><%= data.counts.Delivered %></strong><small>Out of <%= data.totalOrders %> total</small></a>
+    <a href="/admin/returns"><i class="bi bi-arrow-return-left"></i><span>Recorded refunds</span><strong><%= cash(data.refunds) %></strong><small><%= data.activeReturns %> open return requests</small></a>
+  </div>
+  <div class="analytics-grid mt-4">
+    <section class="order-panel">
+      <h2>Revenue trend</h2><p class="text-secondary">Current net recorded revenue grouped by order date, not payment date.</p>
+      <% const max = Math.max(1,...data.trend.map(point=>Math.abs(point.revenue))); %>
+      <% if (!data.trend.some(p=>p.revenue!==0)) { %><p class="analytics-empty">No recorded revenue in this period.</p><% } else { %>
+        <div class="analytics-trend" role="img" aria-label="Net recorded revenue by order date">
+          <% for (const point of data.trend) { %><div class="trend-column" title="<%= point.label %>: <%= cash(point.revenue) %>"><span class="trend-value"><%= cash(point.revenue) %></span><div class="trend-track"><div class="trend-bar <%= point.revenue<0?'negative':'' %>" style="height:<%= Math.abs(point.revenue)/max*100 %>%"></div></div><small><%= point.label.slice(5) %></small></div><% } %>
         </div>
-    </div>
+      <% } %>
+      <details class="mt-3"><summary>View exact values</summary><div class="table-responsive"><table class="table"><thead><tr><th>Date</th><th>Orders</th><th>Net revenue</th></tr></thead><tbody><% for (const p of data.trend) { %><tr><td><%= p.label %></td><td><%= p.orders %></td><td><%= cash(p.revenue) %></td></tr><% } %></tbody></table></div></details>
+    </section>
+    <section class="order-panel">
+      <h2>Order breakdown</h2>
+      <% for (const [status,count] of Object.entries(data.counts)) { %>
+        <a class="analytics-status" href="/admin/orders?status=<%= status %>"><span><%= status %></span><strong><%= count %></strong></a><div class="analytics-progress"><div style="width:<%= data.totalOrders?count/data.totalOrders*100:0 %>%"></div></div>
+      <% } %>
+      <dl class="order-totals mt-4"><div><dt>Non-cancelled order value</dt><dd><%= cash(data.orderValue) %></dd></div><div><dt>Delivered gross value</dt><dd><%= cash(data.grossDelivered) %></dd></div><div><dt>Delivered with no recorded payment</dt><dd><%= cash(data.unrecordedDelivered) %></dd></div><div><dt>Recorded net revenue</dt><dd><%= cash(data.netRevenue) %></dd></div></dl>
+      <p class="small text-secondary mb-0">Excludes unverified legacy payments. Refunds are recorded manually; this is not a bank statement.</p>
+    </section>
+  </div>
+  <section class="order-panel mt-4">
+    <h2>Best-selling products</h2><p class="text-secondary">Top 10 by delivered units, before returns; merchandise value excludes shipping.</p>
+    <div class="table-responsive"><table class="table studio-list"><thead><tr><th>Product</th><th>Units delivered</th><th>Delivered merchandise value</th></tr></thead><tbody>
+      <% if (!data.products.length) { %><tr><td colspan="3" class="text-secondary text-center py-4">No delivered products in this period.</td></tr><% } %>
+      <% for (const product of data.products) { %><tr><td><%= product.title || 'Product' %></td><td><%= product.quantity %></td><td><%= cash(product.revenue) %></td></tr><% } %>
+    </tbody></table></div>
+  </section>
+</div>
 
-    <script nonce="<%= nonce %>" src="/js/adminAnalytics.js"></script>

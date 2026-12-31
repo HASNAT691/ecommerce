@@ -18,7 +18,7 @@ const address = {
 
 function query(result) {
   return {
-    select() { return this; }, sort() { return this; }, session() { return this; },
+    select() { return this; }, option() { return this; }, sort() { return this; }, session() { return this; },
     populate() { return this; }, limit() { return this; }, skip() { return this; },
     lean() {
       const plain = doc => doc?.toObject ? doc.toObject() : doc;
@@ -73,6 +73,7 @@ function fixtures(mock) {
     const at = path => path.split(".").reduce((obj, part) => obj?.[part], order);
     if (key === "$or") return value.some(condition => matchesOrder(order, condition));
     if (value instanceof RegExp) return value.test(String(at(key) || ""));
+    if (value?.$in) return value.$in.some(v=>String(at(key))===String(v));
     return String(at(key)) === String(value);
   });
   mock.method(OrderEmail, "find", () => query([]));
@@ -80,7 +81,21 @@ function fixtures(mock) {
   mock.method(Order, "findById", id => query(orders.find(order => same(id, order))));
   mock.method(Order, "findOne", filter => query(orders.find(order => matchesOrder(order, filter))));
   mock.method(Order, "countDocuments", filter => orders.filter(order => matchesOrder(order,filter)).length);
-  mock.method(Order, "aggregate", () => []);
+  mock.method(Order, "aggregate", pipeline => {
+    if(!pipeline.some(stage=>stage.$facet)) return [];
+    const match=pipeline[0].$match.orderDate;
+    const selected=orders.filter(o=>o.orderDate<match.$lt && (!match.$gte||o.orderDate>=match.$gte));
+    const delivered=selected.filter(o=>o.status==="Delivered");
+    const paid=delivered.filter(o=>o.paymentCollectedAt||o.paymentVerifiedAt).reduce((sum,o)=>sum+o.total,0);
+    const refunds=selected.filter(o=>o.returnRequest?.status==="Refunded").reduce((sum,o)=>sum+o.returnRequest.refundAmount,0);
+    const totals={orders:selected.length,orderValue:selected.filter(o=>o.status!=="Cancelled").reduce((sum,o)=>sum+o.total,0),grossDelivered:delivered.reduce((sum,o)=>sum+o.total,0),paid,refunds,activeReturns:selected.filter(o=>["Requested","Approved","Received"].includes(o.returnRequest?.status)).length};
+    const statuses=["Pending","Confirmed","Shipped","Delivered","Cancelled"].map(s=>({_id:s,count:selected.filter(o=>o.status===s).length}));
+    const format=pipeline.find(s=>s.$facet).$facet.trend[0].$group._id.$dateToString.format;
+    const day=new Date(Date.now()+5*3600000).toISOString().slice(0,format==="%Y-%m"?7:10);
+    const trend=[{_id:day,paid,refunds,orders:selected.length}];
+    const products=delivered.length?[{_id:product._id,title:product.title,quantity:delivered.reduce((sum,o)=>sum+o.items.reduce((n,i)=>n+i.quantity,0),0),revenue:delivered.reduce((sum,o)=>sum+o.subtotal,0)}]:[];
+    return Object.assign([{totals:[totals],statuses,trend,products}],{option(){return this;}});
+  });
   mock.method(Order.prototype, "save", async function (options) {
     if (!options.session) throw new Error("Order saved outside transaction.");
     await this.validate();
@@ -96,3 +111,6 @@ function fixtures(mock) {
   return { app, user, admin, password, product, category, orders };
 }
 module.exports = { fixtures, address };
+
+
+

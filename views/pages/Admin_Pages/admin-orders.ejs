@@ -1,214 +1,48 @@
-    <div class="container-fluid py-4">
-        
-
-        <div class="admin-card p-4">
-            <h4 class="mb-3">All Orders</h4>
-            <div class="table-responsive">
-                <table class="table studio-list table-striped table-hover">
-                    <thead>
-                        <tr>
-                            <th>Order ID</th>
-                            <th>Customer</th>
-                            <th>Total</th>
-                            <th>Status</th>
-                            <th>Payment</th>
-                            <th>Delivery</th>
-                            <th>Order Date</th>
-                            <th>Screenshot</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <% if (orders && orders.length> 0) { %>
-                            <% orders.forEach(order=> { %>
-                                <tr data-order-id="<%= order._id %>">
-                                    <td data-label="Order ID">#<%= order.readableOrderId %>
-                                        <% for (const item of order.items) { %>
-                                          <small class="d-block"><%= item.title %> <%= item.size || '' %> × <%= item.quantity %></small>
-                                        <% } %>
-                                    </td>
-                                    <td data-label="Customer">
-                                        <%= order.shippingAddress.name %>
-                                    </td>
-                                    <td data-label="Total">PKR <%= order.total.toFixed(2) %>
-                                    </td>
-                                    <td data-label="Status"><span class="order-status-badge status-<%= order.status %>">
-                                            <%= order.status %>
-                                        </span></td>
-                                    <td data-label="Payment">
-                                        <%= order.paymentMethod %>
-                                    </td>
-                                    <td data-label="Delivery">
-                                        <%= order.deliveryMethod %>
-                                    </td>
-                                    <td data-label="Order Date">
-                                        <%= new Date(order.orderDate).toLocaleDateString('en-PK', { year: 'numeric' ,
-                                            month: 'short' , day: 'numeric' }) %>
-                                    </td>
-                                    <td data-label="Screenshot">
-                                        <% if (order.paymentMethod==='EasyPaisa' && order.paymentScreenshot) { %>
-                                            <a href="#" class="view-screenshot-link"
-                                                data-screenshot-path="/admin/orders/<%= order._id %>/receipt">View</a>
-                                            <% } else { %>
-                                                N/A
-                                                <% } %>
-                                    </td>
-                                    <td data-label="Actions">
-                                        <select aria-label="Status of order <%= order.readableOrderId %>" class="form-select form-select-sm status-dropdown"
-                                            data-order-id="<%= order._id %>"
-                                            data-payment-method="<%= order.paymentMethod %>"
-                                            data-screenshot-uploaded="<%= (order.paymentScreenshot ? 'true' : 'false') %>">
-                                            <option value="Pending" <%=order.status==='Pending' ? 'selected' : '' %>
-                                                >Pending</option>
-                                            <option value="Confirmed" <%=order.status==='Confirmed' ? 'selected' : '' %>
-                                                >Confirmed</option>
-                                            <option value="Shipped" <%=order.status==='Shipped' ? 'selected' : '' %>
-                                                >Shipped</option>
-                                            <option value="Delivered" <%=order.status==='Delivered' ? 'selected' : '' %>
-                                                >Delivered</option>
-                                            <option value="Cancelled" <%=order.status==='Cancelled' ? 'selected' : '' %>
-                                                >Cancelled</option>
-                                        </select>
-                                    </td>
-                                </tr>
-                                <% }); %>
-                                    <% } else { %>
-                                        <tr>
-                                            <td colspan="9" class="text-center py-4">No orders found.</td>
-                                        </tr>
-                                        <% } %>
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- Pagination -->
-            <nav aria-label="Order pagination">
-                <ul class="pagination justify-content-center">
-                    <li class="page-item <%= !pagination.hasPrev ? 'disabled' : '' %>">
-                        <a class="page-link" href="/admin/orders?page=<%= pagination.page - 1 %>" tabindex="-1"
-                            aria-disabled="<%= !pagination.hasPrev %>">Previous</a>
-                    </li>
-                    <% for (let i=1; i <=pagination.totalPages; i++) { %>
-                        <li class="page-item <%= i === pagination.page ? 'active' : '' %>">
-                            <a class="page-link" href="/admin/orders?page=<%= i %>">
-                                <%= i %>
-                            </a>
-                        </li>
-                        <% } %>
-                            <li class="page-item <%= !pagination.hasNext ? 'disabled' : '' %>">
-                                <a class="page-link" href="/admin/orders?page=<%= pagination.page + 1 %>">Next</a>
-                            </li>
-                </ul>
-            </nav>
-        </div>
-    </div>
-
-    <!-- Screenshot Modal -->
-    <div class="modal fade" id="screenshotModal" tabindex="-1" aria-labelledby="screenshotModalLabel"
-        aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-lg">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="screenshotModalLabel">Payment Screenshot</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body text-center">
-                    <img id="modalScreenshotImage" alt="Payment Screenshot" class="img-fluid rounded">
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Custom Alert Message Container -->
-    <div class="alert-message-container">
-        <div id="customAlert" class="alert-message"></div>
-    </div>
-
-    <script nonce="<%= nonce %>">
-        // Custom Alert Function
-        function showAlert(message, type = 'success') {
-            const alertBox = document.getElementById('customAlert');
-            alertBox.textContent = message;
-            alertBox.classList.remove('bg-success', 'bg-danger', 'bg-info', 'bg-warning', 'text-dark');
-
-            // Set background and text color based on type
-            if (type === 'success') { alertBox.style.backgroundColor = '#28a745'; alertBox.style.color = 'white'; }
-            else if (type === 'error') { alertBox.style.backgroundColor = '#dc3545'; alertBox.style.color = 'white'; }
-            else if (type === 'info') { alertBox.style.backgroundColor = '#17a2b8'; alertBox.style.color = 'white'; }
-            else if (type === 'warning') { alertBox.style.backgroundColor = '#ffc107'; alertBox.style.color = '#343a40'; }
-
-            alertBox.style.display = 'block';
-            alertBox.style.opacity = 1;
-
-            setTimeout(() => {
-                alertBox.style.opacity = 0;
-                setTimeout(() => { alertBox.style.display = 'none'; }, 500); // Hide after transition
-            }, 3000);
-        }
-
-        document.addEventListener('DOMContentLoaded', () => {
-            // Handle status dropdown change
-            document.querySelectorAll('.status-dropdown').forEach(dropdown => {
-                dropdown.addEventListener('change', async function () {
-                    const orderId = this.dataset.orderId;
-                    const newStatus = this.value;
-                    const paymentMethod = this.dataset.paymentMethod;
-                    const screenshotUploaded = this.dataset.screenshotUploaded === 'true';
-                    const previousStatus = this.dataset.previousStatus || 'Pending'; // Get stored previous status
-
-                    // Prevent changing status to Confirmed/Delivered if EasyPaisa and no screenshot
-                    if ((newStatus === 'Confirmed' || newStatus === 'Delivered') && paymentMethod === 'EasyPaisa' && !screenshotUploaded) {
-                        showAlert('Cannot confirm or deliver EasyPaisa order without a payment screenshot.', 'warning');
-                        this.value = previousStatus; // Revert to previous status
-                        return;
-                    }
-
-                    try {
-                        const response = await fetch(`/admin/orders/${orderId}/update-status`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json'
-                            },
-                            body: JSON.stringify({ status: newStatus })
-                        });
-                        const data = await response.json();
-                        if (response.ok) {
-                            showAlert(`Order #${orderId.slice(-8)} status updated to ${newStatus}.`, 'success');
-                            // Update the badge color instantly
-                            const badge = this.closest('tr').querySelector('.order-status-badge');
-                            if (badge) {
-                                badge.className = `order-status-badge status-${newStatus}`;
-                                badge.textContent = newStatus;
-                            }
-                            this.dataset.previousStatus = newStatus; // Update previous status for future changes
-                        } else {
-                            showAlert(data.error || 'Failed to update order status.', 'error');
-                            this.value = previousStatus; // Revert on error
-                        }
-                    } catch (error) {
-                        console.error('Error updating order status:', error);
-                        showAlert('An error occurred while updating order status.', 'error');
-                        this.value = previousStatus; // Revert on error
-                    }
-                });
-
-                // Store initial status to revert on validation failure
-                dropdown.dataset.previousStatus = dropdown.value;
-            });
-
-            // Handle view screenshot link click
-            document.querySelectorAll('.view-screenshot-link').forEach(link => {
-                link.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    const screenshotPath = this.dataset.screenshotPath;
-                    const modalImage = document.getElementById('modalScreenshotImage');
-                    modalImage.src = screenshotPath;
-                    const screenshotModal = new bootstrap.Modal(document.getElementById('screenshotModal'));
-                    screenshotModal.show();
-                });
-            });
-        });
-    </script>
+<div class="order-queue">
+  <div class="fulfillment-intro">
+    <div><h2>Order management</h2><p>Review new requests, verify payment and prepare parcels for delivery.</p></div>
+    <a class="btn btn-outline-primary" href="/admin/orders<%= status ? '?status=' + status : '' %>"><i class="bi bi-arrow-clockwise"></i> Refresh</a>
+  </div>
+  <nav class="order-states" aria-label="Filter order status">
+    <% for (const key of ['', ...statuses]) { %>
+      <a href="/admin/orders?<%= new URLSearchParams({status:key, search}) %>" <%= key===status ? 'aria-current="page"' : '' %>>
+        <span><%= key || 'All orders' %></span>
+        <strong><%= key ? counts[key] : Object.values(counts).reduce((a,b)=>a+b,0) %></strong>
+      </a>
+    <% } %>
+  </nav>
+  <form class="order-search" action="/admin/orders" method="get">
+    <input type="hidden" name="status" value="<%= status %>">
+    <label for="orderSearch" class="visually-hidden">Search order ID, customer, phone or tracking number</label>
+    <input type="search" id="orderSearch" class="form-control" name="search" value="<%= search %>" maxlength="100" placeholder="Order ID, customer, phone or tracking no.">
+    <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i> Search</button>
+    <% if(search) { %><a href="/admin/orders?<%= new URLSearchParams({status}) %>" class="btn btn-outline-primary">Clear</a><% } %>
+  </form>
+  <div class="order-result-count"><%= pagination.totalOrders %> matching <%= pagination.totalOrders===1?'order':'orders' %></div>
+  <div class="table-responsive">
+    <table class="table studio-list table-hover">
+      <thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Status</th><th>Payment</th><th>Delivery</th><th>Action</th></tr></thead>
+      <tbody>
+      <% for (const order of orders) { %>
+        <tr>
+          <td data-label="Order"><a class="order-ref" href="/admin/orders/<%= order._id %>">#<%= order.readableOrderId %></a>
+            <small class="d-block text-muted"><%= new Date(order.orderDate).toLocaleDateString('en-PK',{timeZone:'Asia/Karachi'}) %> · <%= order.items?.reduce((sum,item)=>sum+item.quantity,0) || 0 %> items</small>
+          </td>
+          <td data-label="Customer"><%= order.shippingAddress?.name || 'Customer' %><small class="d-block text-muted"><%= order.shippingAddress?.city || '' %></small></td>
+          <td data-label="Total">PKR <%= Number(order.total).toLocaleString('en-PK') %></td>
+          <td data-label="Status"><span class="order-status-badge status-<%= order.status %>"><%= order.status %></span></td>
+          <td data-label="Payment"><%= order.paymentMethod==='COD'?'Cash on delivery':'EasyPaisa' %><small class="d-block"><%= paymentState(order) %></small></td>
+          <td data-label="Delivery"><%= order.deliveryMethod %><small class="d-block"><%= order.courier?.name || '' %></small></td>
+          <td data-label="Action"><a class="btn btn-primary btn-sm" href="/admin/orders/<%= order._id %>">Manage <i class="bi bi-arrow-right"></i></a></td>
+        </tr>
+      <% } %>
+      <% if (!orders.length) { %><tr><td colspan="7" class="text-center py-5">No orders match these filters.</td></tr><% } %>
+      </tbody>
+    </table>
+  </div>
+  <nav class="order-pagination" aria-label="Order pages">
+    <% if (pagination.page>1) { %><a class="btn btn-outline-primary" href="/admin/orders?<%= new URLSearchParams({status,search,page:pagination.page-1}) %>">Previous</a><% } %>
+    <span>Page <%= pagination.page %> of <%= pagination.totalPages %></span>
+    <% if (pagination.page<pagination.totalPages) { %><a class="btn btn-outline-primary" href="/admin/orders?<%= new URLSearchParams({status,search,page:pagination.page+1}) %>">Next</a><% } %>
+  </nav>
+</div>

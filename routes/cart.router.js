@@ -120,7 +120,7 @@ router.post("/checkout", isAuthenticated, checkoutLimiter, parseImages("receipt"
       return res.status(400).json({ error: "Only EasyPaisa requires a payment screenshot." });
     }
     const order = await placeOrder({
-      cart, userId: req.user._id, deliveryMethod, paymentMethod, shippingAddress, receipt: req.images[0],
+      cart, userId: req.user._id, customerEmail: req.user.email, deliveryMethod, paymentMethod, shippingAddress, receipt: req.images[0],
     });
     delete req.session.cart;
     res.json({

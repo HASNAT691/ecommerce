@@ -2,6 +2,7 @@ const { randomBytes, randomUUID } = require("node:crypto");
 const mongoose = require("mongoose");
 const Product = require("../model/products.models");
 const Order = require("../model/order.model");
+const { enqueueOrderEmail, mailSettings } = require("./order-email");
 const { validId } = require("./validation");
 
 function itemCount(items) {
@@ -34,7 +35,7 @@ class CartConflict extends Error {}
 
 // Use the session's reviewed cart, and reserve each line at the reviewed price.
 // A thrown conflict aborts the entire transaction, including previous lines.
-async function placeOrder({ userId, cart, deliveryMethod, paymentMethod, shippingAddress, receipt }) {
+async function placeOrder({ userId, cart, deliveryMethod, paymentMethod, shippingAddress, receipt, customerEmail, emailSettings = mailSettings() }) {
   const readableOrderId = randomBytes(8).toString("hex").toUpperCase();
   return mongoose.connection.transaction(async session => {
     const items = [];
@@ -61,8 +62,11 @@ async function placeOrder({ userId, cart, deliveryMethod, paymentMethod, shippin
       deliveryMethod, paymentMethod, shippingAddress, status: "Pending",
       paymentScreenshot: receipt ? "private" : null,
       receiptData: receipt?.data,
+      history: [{ status: "Pending" }],
     });
-    return order.save({ session });
+    await order.save({ session });
+    await enqueueOrderEmail(order, "Received", customerEmail, session, emailSettings);
+    return order;
   });
 }
 

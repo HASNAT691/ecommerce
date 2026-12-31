@@ -7,7 +7,7 @@
     ['categories','Categories','collection'], ['customers','Customers','people'], ['analytics','Analytics','bar-chart']
   ];
   const group = nav.find(([key]) => key===area)?.[1] || 'Store';
-  const title = action && area==='customers' ? 'Order history' :
+  const title = action && area==='orders' ? 'Order details' : action && area==='customers' ? 'Order history' :
     action && ['products','categories'].includes(area) ? (action==='edit'?'Edit ':'Add ') + (area==='products'?'product':'category') : group;
 %>
 <head>
@@ -30,10 +30,17 @@
         <div class="ar-kicker"><%- include('./partials/ornament') %>Store admin</div>
         <h1><%= title %></h1>
       </div>
+      <a href="/admin/orders?status=Pending" id="pendingAlert" class="studio-alert" aria-label="Pending orders">
+        <i class="bi bi-bell"></i><span id="pendingAlertCount">Orders</span>
+      </a>
       <a href="/" class="studio-store"><span>Visit store</span> <i class="bi bi-shop"></i><span class="visually-hidden">Al-Rehan Garments</span></a>
     </header>
+    <div id="orderAlertMessage" class="studio-notification" role="status" hidden>
+      <span id="orderAlertText"></span> <a id="orderAlertLink" href="/admin/orders?status=Pending">Review orders</a>
+    </div>
     <div class="studio-body"><%- body %></div>
   </main>
   <script nonce="<%= nonce %>" src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script nonce="<%= nonce %>" src="/js/order-alerts.js" defer></script>
 </body>
 </html>

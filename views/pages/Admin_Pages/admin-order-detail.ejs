@@ -1,0 +1,90 @@
+<% const amount = n => 'PKR ' + Number(n || 0).toLocaleString('en-PK',{minimumFractionDigits:2, maximumFractionDigits:2});
+const date = value => value ? new Date(value).toLocaleString('en-PK',{timeZone:'Asia/Karachi', dateStyle:'medium',timeStyle:'short'}) : '';
+const address = order.shippingAddress || {};
+const base = '/admin/orders/' + order._id;
+const timeline = order.history?.length ? order.history : [{status:order.status, at:order.orderDate}];
+const next = nextStatuses.find(status => status!=='Cancelled'); %>
+<div class="fulfillment-intro">
+  <div><a href="/admin/orders" class="ar-back"><i class="bi bi-arrow-left"></i> All orders</a>
+    <h2 class="order-ref">#<%= order.readableOrderId %></h2>
+    <p><%= date(order.orderDate) %> <span class="order-status-badge status-<%= order.status %>"><%= order.status %></span></p>
+  </div>
+  <a class="btn btn-outline-primary" href="<%= base %>/invoice"><i class="bi bi-printer"></i> Print invoice</a>
+</div>
+<div class="fulfillment-grid">
+  <div class="fulfillment-main">
+    <section class="order-panel">
+      <h2>Items</h2>
+      <div class="order-lines">
+        <% for (const item of order.items || []) { %>
+          <div class="order-line">
+            <img src="<%= imageUrl(item.picture) %>" alt="" loading="lazy">
+            <div><strong><%= item.title %></strong><small><%= item.size ? 'Size ' + item.size + ' · ' : '' %>Qty <%= item.quantity %></small><small><%= amount(item.price) %> each</small></div>
+            <strong><%= amount(item.price*item.quantity) %></strong>
+          </div>
+        <% } %>
+      </div>
+      <dl class="order-totals"><div><dt>Subtotal</dt><dd><%= amount(order.subtotal) %></dd></div><div><dt>Shipping</dt><dd><%= amount(order.shippingCharge) %></dd></div><div><dt>Total</dt><dd><%= amount(order.total) %></dd></div></dl>
+    </section>
+    <section class="order-panel">
+      <h2>Shipping address</h2>
+      <strong><%= address.name %></strong>
+      <p><%= [address.addressLine1,address.addressLine2,address.city,address.state,address.zipCode,address.country].filter(Boolean).join(', ') %></p>
+      <p class="mb-1">Phone <a href="tel:<%= address.phone?.replace(/[^+0-9]/g,'') %>"><%= address.phone %></a></p>
+      <% if(owner?.email) { %><p class="mb-1">Email <%= owner.email %></p><a href="/admin/customers/<%= owner._id %>/orders">Customer order history</a><% } %>
+      <p class="mt-3 mb-0"><strong><%= order.deliveryMethod %></strong> delivery</p>
+      <% if (order.courier?.trackingNumber) { %>
+        <dl class="tracking-facts mt-3"><dt>Courier</dt><dd><%= order.courier.name %></dd><dt>Tracking number</dt><dd><%= order.courier.trackingNumber %></dd><dt>Shipped at</dt><dd><%= date(order.courier.shippedAt) %></dd></dl>
+      <% } %>
+    </section>
+    <section class="order-panel">
+      <h2>Order history</h2>
+      <ol class="order-history">
+        <% for (const event of timeline) { %><li><strong><%= event.status %></strong><small><%= date(event.at) %></small></li><% } %>
+      </ol>
+    </section>
+  </div>
+  <div class="fulfillment-side">
+    <section class="order-panel">
+      <h2>Payment</h2>
+      <p><%= order.paymentMethod==='COD'?'Cash on delivery':'EasyPaisa' %> <span class="order-status-badge"><%= paymentState %></span></p>
+      <% if (order.paymentScreenshot) { %><a class="btn btn-outline-primary w-100" href="<%= base %>/receipt" target="_blank" rel="noopener">Open payment receipt</a><% } %>
+      <% if (order.paymentVerifiedAt) { %><p class="small mt-2">Verified <%= date(order.paymentVerifiedAt) %></p><% } %>
+      <% if (order.paymentCollectedAt) { %><p class="small mt-2">Collected <%= date(order.paymentCollectedAt) %></p><% } %>
+      <% if (order.status==='Cancelled' && order.paymentMethod==='EasyPaisa') { %><p class="small text-danger">Review the transfer and arrange any refund manually.</p><% } %>
+    </section>
+    <section class="order-panel">
+      <h2>Fulfillment</h2>
+      <% if (next) { %>
+        <form id="fulfillmentForm" data-endpoint="<%= base %>/update-status" data-status="<%= order.status %>">
+          <% if (next==='Confirmed' && order.paymentMethod==='EasyPaisa') { %>
+            <label class="form-check mb-3"><input class="form-check-input" name="paymentVerified" type="checkbox" required> <span>I verified the payment against the merchant account.</span></label>
+          <% } %>
+          <% if (next==='Shipped') { %>
+            <p>Hand the parcel to your courier before recording dispatch.</p>
+            <label class="form-label" for="courier">Courier company</label>
+            <input class="form-control mb-3" id="courier" name="courier" maxlength="80" required placeholder="e.g. TCS">
+            <label class="form-label" for="trackingNumber">Courier tracking number</label>
+            <input class="form-control mb-3" id="trackingNumber" name="trackingNumber" maxlength="100" required>
+          <% } %>
+          <% if (next==='Delivered' && order.paymentMethod==='COD') { %>
+            <label class="form-check mb-3"><input class="form-check-input" name="paymentCollected" type="checkbox" required> <span>Delivery is complete and the COD payment was collected.</span></label>
+          <% } %>
+          <button type="submit" class="btn btn-primary w-100" value="<%= next %>"><%= next==='Confirmed'?'Confirm order':next==='Shipped'?'Mark as shipped':'Mark as delivered' %></button>
+        </form>
+      <% } %>
+      <% if (nextStatuses.includes('Cancelled')) { %>
+        <button id="cancelOrder" type="button" class="btn btn-outline-danger w-100 mt-3" data-endpoint="<%= base %>/update-status" data-status="<%= order.status %>">Cancel order</button>
+        <p class="small mt-2 mb-0">Cancellation restores reserved stock. Review any payment refund separately.</p>
+      <% } else if (!next) { %><p class="mb-0">This order is closed.</p><% } %>
+      <div id="fulfillmentFeedback" role="alert" class="alert alert-danger mt-3 mb-0" hidden></div>
+    </section>
+    <section class="order-panel">
+      <h2>Notifications</h2>
+      <% if(!emailEnabled) { %><p>Order alerts are active in the admin panel. Email is awaiting sender configuration.</p><% } else { %><p>Customer email updates are enabled. Accepted means the mail provider accepted the message for sending.</p><% } %>
+      <% if (!emails.length) { %><small>No email events recorded for this order.</small><% } %>
+      <% for (const job of emails) { %><div class="email-event"><span><%= job.event %> · <%= job.audience %></span><strong><%= job.state %></strong></div><% } %>
+    </section>
+  </div>
+</div>
+<script nonce="<%= nonce %>" src="/js/fulfillment.js" defer></script>

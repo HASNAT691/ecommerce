@@ -53,6 +53,12 @@ jobs:
                 assert.equal(checkout.status,302);
                 assert.equal(checkout.headers.get('location'),'/user/login');
                 console.log('Checkout assets and sign-in redirect ready');
+                assert.ok((await get('/js/order-alerts.js')).includes('sidebarPendingCount'));
+                assert.ok((await get('/js/fulfillment.js')).includes('expectedStatus'));
+                assert.ok((await get('/css/invoice.css')).includes('@media print'));
+                const guard = await fetch(origin + '/admin/api/order-alerts', {redirect:'manual',signal:AbortSignal.timeout(15000)});
+                assert.equal(guard.status,401);
+                console.log('Fulfillment assets and admin authentication ready');
                 assert.match(home,/Threads of /);
                 assert.equal(JSON.parse(await get('/health')).ready,true);
                 console.log('Store and database ready');

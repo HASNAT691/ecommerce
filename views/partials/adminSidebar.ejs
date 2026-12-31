@@ -5,7 +5,7 @@
   </div>
   <nav aria-label="Store management">
     <% for (const [key, label, icon] of nav) { %>
-      <a href="/admin/<%= key %>" <% if(area===key){ %>aria-current="page"<% } %>><i class="bi bi-<%= icon %>"></i><%= label %></a>
+      <a href="/admin/<%= key %>" <% if(area===key){ %>aria-current="page"<% } %>><i class="bi bi-<%= icon %>"></i><%= label %><% if (key==='orders') { %><span class="pending-badge" id="sidebarPendingCount" hidden></span><% } %></a>
     <% } %>
   </nav>
   <form action="/logout" method="post">

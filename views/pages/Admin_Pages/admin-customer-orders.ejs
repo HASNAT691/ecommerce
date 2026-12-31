@@ -55,7 +55,7 @@
                 <% orders.forEach(order=> { %>
                     <div class="order-details-card">
                         <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h5>Order #<%= order.readableOrderId %>
+                            <h5><a href="/admin/orders/<%= order._id %>">Order #<%= order.readableOrderId %></a>
                             </h5>
                             <span class="order-status-badge status-<%= order.status %>">
                                 <%= order.status %>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoice #<%= order.readableOrderId %> | Al-Rehan Garments</title>
+  <%- include('../../partials/head') %>
+  <link rel="stylesheet" href="/css/invoice.css">
+</head>
+<body class="ar-store invoice-screen">
+  <% const amount = n => 'PKR ' + Number(n || 0).toLocaleString('en-PK',{minimumFractionDigits:2,maximumFractionDigits:2});
+     const address = order.shippingAddress || {}; %>
+  <div class="invoice-actions">
+    <a href="<%= backUrl %>" class="btn btn-outline-dark"><i class="bi bi-arrow-left"></i> Back to orders</a>
+    <button type="button" class="btn btn-dark" id="printInvoice"><i class="bi bi-printer"></i> Print / Save as PDF</button>
+  </div>
+  <main class="invoice-paper">
+    <header class="invoice-heading">
+      <%- include('../../partials/brand') %>
+      <div><h1>Invoice</h1><strong>#<%= order.readableOrderId %></strong>
+        <p><%= new Date(order.orderDate).toLocaleDateString('en-PK',{timeZone:'Asia/Karachi',dateStyle:'long'}) %></p></div>
+    </header>
+    <div class="invoice-meta">
+      <section><h2>Ship to</h2><strong><%= address.name %></strong><p><%= [address.addressLine1,address.addressLine2,address.city,address.state,address.zipCode,address.country].filter(Boolean).join(', ') %></p><p><%= address.phone %></p></section>
+      <section><h2>Order information</h2><p>Order status · <%= order.status %></p><p>Payment · <%= order.paymentMethod==='COD'?'Cash on delivery':'EasyPaisa' %></p><p>Payment status · <%= paymentState %></p><p><%= order.deliveryMethod %> delivery</p></section>
+    </div>
+    <% if(order.courier?.trackingNumber) { %><p>Courier <strong><%= order.courier.name %></strong> · Tracking <strong><%= order.courier.trackingNumber %></strong></p><% } %>
+    <table class="invoice-items">
+      <thead><tr><th>Product</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
+      <tbody><% for (const item of order.items || []) { %><tr><td><%= item.title %><% if(item.size){ %><small>Size <%= item.size %></small><% } %></td><td><%= item.quantity %></td><td><%= amount(item.price) %></td><td><%= amount(item.price*item.quantity) %></td></tr><% } %></tbody>
+    </table>
+    <dl class="invoice-totals"><div><dt>Subtotal</dt><dd><%= amount(order.subtotal) %></dd></div><div><dt>Shipping</dt><dd><%= amount(order.shippingCharge) %></dd></div><div><dt>Total</dt><dd><%= amount(order.total) %></dd></div></dl>
+    <footer><strong>Al-Rehan Garments</strong><p>Thank you for your order. This document records the order and its payment status as shown above.</p></footer>
+  </main>
+  <script nonce="<%= nonce %>" src="/js/invoice.js"></script>
+</body>
+</html>

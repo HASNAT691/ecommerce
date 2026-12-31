@@ -6,6 +6,7 @@ const { createApp, configuration } = require("../server");
 const Product = require("../model/products.models");
 const User = require("../model/user.model");
 const Order = require("../model/order.model");
+const OrderEmail = require("../model/order-email.model");
 const Admin = require("../model/login.model");
 const Category = require("../model/category.model");
 const Wishlist = require("../model/wishlist.model");
@@ -68,11 +69,17 @@ function fixtures(mock) {
   mock.method(Product, "updateOne", (filter, update) => { product.inStock += update.$inc.inStock; });
   mock.method(Wishlist, "findOne", () => wishlist);
   mock.method(Wishlist.prototype, "save", async function () { await this.validate(); wishlist = this; });
-  mock.method(Order, "find", () => query(orders));
+  const matchesOrder = (order, filter = {}) => Object.entries(filter).every(([key, value]) => {
+    const at = path => path.split(".").reduce((obj, part) => obj?.[part], order);
+    if (key === "$or") return value.some(condition => matchesOrder(order, condition));
+    if (value instanceof RegExp) return value.test(String(at(key) || ""));
+    return String(at(key)) === String(value);
+  });
+  mock.method(OrderEmail, "find", () => query([]));
+  mock.method(Order, "find", (filter) => query(orders.filter(order => matchesOrder(order, filter)).slice().reverse()));
   mock.method(Order, "findById", id => query(orders.find(order => same(id, order))));
-  mock.method(Order, "findOne", filter => query(orders.find(order => Object.entries(filter)
-    .every(([key, value]) => String(order[key]) === String(value)))));
-  mock.method(Order, "countDocuments", () => orders.length);
+  mock.method(Order, "findOne", filter => query(orders.find(order => matchesOrder(order, filter))));
+  mock.method(Order, "countDocuments", filter => orders.filter(order => matchesOrder(order,filter)).length);
   mock.method(Order, "aggregate", () => []);
   mock.method(Order.prototype, "save", async function (options) {
     if (!options.session) throw new Error("Order saved outside transaction.");

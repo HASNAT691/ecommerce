@@ -138,10 +138,14 @@ async function start() {
   }
   const store = MongoStore.create({ client: mongoose.connection.getClient(), ttl: 86400 });
   const app = createApp({ ...config, store });
-  await require("./model/order.model").init();
+  await Promise.all([require("./model/order.model").init(), require("./model/order-email.model").init()]);
+  const stopEmail = require("./services/order-email").startEmailWorker();
   const server = app.listen(config.port, "0.0.0.0", () => console.log("Store listening on port", config.port));
   process.once("SIGTERM", () => {
-    server.close(() => mongoose.disconnect().catch(() => { process.exitCode = 1; }));
+    server.close(async () => {
+      await stopEmail();
+      await mongoose.disconnect().catch(() => { process.exitCode = 1; });
+    });
   });
 }
 

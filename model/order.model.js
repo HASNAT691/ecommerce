@@ -51,6 +51,18 @@ const orderSchema = new mongoose.Schema({
         country: { type: String, default: "Pakistan" },
         phone: { type: String, required: true }
     },
+    courier: {
+        name: { type: String, maxlength: 80 },
+        trackingNumber: { type: String, maxlength: 100 },
+        shippedAt: Date
+    },
+    paymentVerifiedAt: Date,
+    paymentCollectedAt: Date,
+    history: [{
+        status: { type: String, enum: ['Pending','Confirmed','Shipped','Delivered','Cancelled'], required: true },
+        at: { type: Date, default: Date.now },
+        adminId: { type: mongoose.Schema.Types.ObjectId, select: false }
+    }],
     orderDate: {
         type: Date,
         default: Date.now
@@ -64,5 +76,7 @@ const orderSchema = new mongoose.Schema({
 
 orderSchema.index({ userId: 1, orderDate: -1 });
 orderSchema.index({ status: 1 });
+orderSchema.index({ status: 1, orderDate: -1 });
+orderSchema.index({ orderDate: -1 });
 
 module.exports = mongoose.model('Order', orderSchema);

@@ -45,3 +45,23 @@ Rate limits apply per application instance. Use a shared limiter if scaling out.
 ## Storefront
 
 The home banner and category portraits are generated editorial artwork. The product grid, prices, availability and detail pages use the catalog. Review the artwork against the current collection before publishing. The store supports mobile navigation, keyboard search, category filtering, size-aware cart updates and reduced motion.
+
+## Fulfillment and notifications
+
+- Administrators open **Orders** to search, filter and manage an individual order. Pending counts refresh every 15 seconds while the admin page is open. The order detail has shipping details, line items, invoice, status timeline, and payment receipt review.
+- For EasyPaisa, reconcile the receipt with the merchant account before confirming. Record courier company and tracking number at dispatch. For COD, confirm actual collection when completing delivery. Only cancel undispatched orders; returns and payment refunds are handled manually.
+- Customers see courier details and payment status in **My account → My orders → View Details**. The public tracking page keeps personal and courier details private. Invoice pages can be printed or saved as PDF. They summarize the order rather than acting as tax or payment receipts.
+
+### Enable transactional email
+
+Configure the following **secret environment variables** on Render; never commit credentials or paste keys into screenshots or chats.
+
+| Key | Value |
+|---|---|
+| RESEND_API_KEY | Sending API key from a Resend account |
+| ORDER_EMAIL_FROM | Verified sender, e.g. Al-Rehan Garments <orders@your-verified-domain.example> |
+| ADMIN_ORDER_EMAIL | Optional mailbox that should receive new-order notifications |
+
+Verify the sending domain in the provider first. After deployment the application queues customer emails when an order is created and when its status changes, and optionally emails the administrator on receipt. When mail is unconfigured, in-app notifications and checkout still work. Only new events after configuration are queued; existing orders are not emailed automatically. An order and its email jobs are committed together. A worker retries temporary provider failures with an idempotency key, never includes the shipping address, phone or payment screenshot in email, and marks jobs accepted or failed. Provider acceptance is not proof of inbox delivery. Render free-tier sleep can delay queued emails until the app wakes. The app does not create a courier shipment or track the provider automatically.
+
+The email queue test uses a fake provider and local MongoDB. No live customer emails are sent by tests.

@@ -450,7 +450,17 @@
         line('Subtotal PKR ' + order.subtotal.toFixed(2));
         line('Shipping PKR ' + order.shippingCharge.toFixed(2));
         line('Total PKR ' + order.total.toFixed(2), 'h5');
-        line('Shipping address', 'h6');
+        line('Payment: ' + (order.paymentMethod === 'COD' ? 'Cash on delivery' : 'EasyPaisa') + ' · ' + order.paymentState);
+            if (order.courier) {
+              line('Courier: ' + order.courier.name, 'h6');
+              line('Tracking number: ' + order.courier.trackingNumber);
+            }
+            const invoice = document.createElement('a');
+            invoice.className = 'btn btn-outline-primary mb-3';
+            invoice.href = '/orders/' + encodeURIComponent(orderId) + '/invoice';
+            invoice.textContent = 'View / print invoice';
+            orderDetailsContent.appendChild(invoice);
+            line('Shipping address', 'h6');
         line(address.name);
         line([address.addressLine1, address.addressLine2, address.city, address.state, address.zipCode, address.country].filter(Boolean).join(', '));
         line('Phone ' + address.phone);

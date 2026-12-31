@@ -4,6 +4,7 @@ const bcrypt = require("bcryptjs"); // Added bcrypt for password hashing/compari
 const rateLimit = require("express-rate-limit");
 const { validateStringFields } = require("../middlewares/validation.middleware");
 const User = require("../model/user.model"); // Adjust path as per your project structure
+const { paymentState } = require("../services/order-fulfillment");
 const Order = require("../model/order.model"); // Adjust path
 
 // Limit auth requests to prevent brute-force
@@ -295,6 +296,8 @@ router.get("/api/orders/:id", isAuthenticated, async (req, res) => {
     const { readableOrderId, status, items, total, subtotal, shippingCharge, orderDate, shippingAddress } = order;
     res.json({ order: {
       readableOrderId, status, total, subtotal, shippingCharge, orderDate, shippingAddress,
+      paymentMethod: order.paymentMethod, paymentState: paymentState(order),
+      courier: order.courier?.trackingNumber ? { name: order.courier.name, trackingNumber: order.courier.trackingNumber } : null,
       items: items.map(({ title, price, quantity, picture, size }) => ({
         title, price, quantity, size, picture: imageUrl(picture),
       })),
@@ -305,6 +308,14 @@ router.get("/api/orders/:id", isAuthenticated, async (req, res) => {
   }
 });
 
+
+router.get("/orders/:id/invoice", isAuthenticated, async (req, res, next) => {
+  try {
+    const order = validId(req.params.id) && await Order.findOne({ _id: req.params.id, userId: req.user._id }).lean();
+    if (!order) return res.sendStatus(404);
+    res.render("pages/Main_Site_pages/invoice", { layout: false, order, paymentState: paymentState(order), backUrl: "/profile#orders" });
+  } catch (err) { next(err); }
+});
 
 // --- Public Static Policy & About Pages ---
 

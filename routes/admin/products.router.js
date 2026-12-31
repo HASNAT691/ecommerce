@@ -6,6 +6,9 @@ const rateLimit = require("express-rate-limit");
 const { validateStringFields } = require("../../middlewares/validation.middleware");
 const { isAdminAuthenticated, signIn } = require("../../middlewares/auth");
 const { parseImages, saveProductImage, sendReceipt } = require("../../services/uploads");
+const { updateFulfillment, paymentState, permitted } = require("../../services/order-fulfillment");
+const OrderEmail = require("../../model/order-email.model");
+const { mailSettings } = require("../../services/order-email");
 const { literalSearch, validId, passwordAllowed } = require("../../services/validation");
 
 const Admin = require("../../model/login.model");
@@ -550,55 +553,62 @@ router.post("/admin/register", adminAuthLimiter, validateStringFields(["username
 // --- NEW ADMIN ORDER MANAGEMENT ROUTES ---
 
 // GET all orders for admin view
-router.get("/admin/orders", isAdminAuthenticated, async (req, res) => {
-    try {
-        const page = Math.max(1, parseInt(req.query.page) || 1);
-        const limit = 10; // Number of orders per page
-        const skip = (page - 1) * limit;
-
-        const [orders, totalOrders] = await Promise.all([
-            Order.find()
-                .sort({ orderDate: -1 }) // Sort by newest first
-                .skip(skip)
-                .limit(limit)
-                .lean(), // Use .lean() for faster fetching if not modifying docs
-            Order.countDocuments()
-        ]);
-
-        const totalPages = Math.ceil(totalOrders / limit);
-
-        // Sanitize data and ensure necessary fields are present for EJS
-        const sanitizedOrders = orders.map(order => ({
-            _id: order._id.toString(), // Convert ObjectId to string for EJS
-            readableOrderId: order.readableOrderId,
-            total: order.total || 0,
-            status: order.status,
-            paymentMethod: order.paymentMethod,
-            paymentScreenshot: Boolean(order.paymentScreenshot),
-            items: order.items || [],
-            deliveryMethod: order.deliveryMethod,
-            orderDate: order.orderDate,
-            shippingAddress: {
-                name: order.shippingAddress?.name || 'N/A',
-                // Add other address fields if needed in admin view, e.g., addressLine1
-            }
-        }));
-
-        res.render("pages/Admin_Pages/admin-orders", {
-            layout: "admin-layout.ejs",
-            orders: sanitizedOrders,
-            pagination: {
-                page,
-                totalPages,
-                hasPrev: page > 1,
-                hasNext: page < totalPages
-            }
-        });
-
-    } catch (error) {
-        console.error("Error fetching admin orders:", error.name);
-        res.status(500).send("Error loading admin orders page.");
+router.get("/admin/orders", isAdminAuthenticated, async (req, res, next) => {
+  try {
+    const statuses = Order.schema.path("status").enumValues;
+    const status = typeof req.query.status === "string" && statuses.includes(req.query.status) ? req.query.status : "";
+    const search = typeof req.query.search === "string" ? req.query.search.trim().slice(0, 100) : "";
+    const query = status ? { status } : {};
+    if (search) {
+      const pattern = literalSearch(search.replace(/^#/, ""));
+      query.$or = ["readableOrderId", "shippingAddress.name", "shippingAddress.phone", "courier.trackingNumber"]
+        .map(key => ({ [key]: pattern }));
     }
+    const limit = 10;
+    const totalOrders = await Order.countDocuments(query);
+    const totalPages = Math.max(1, Math.ceil(totalOrders / limit));
+    const page = Math.min(totalPages, Math.max(1, parseInt(req.query.page, 10) || 1));
+    const orders = await Order.find(query).select("readableOrderId items total status paymentMethod paymentScreenshot paymentVerifiedAt paymentCollectedAt deliveryMethod courier orderDate shippingAddress")
+      .sort({ orderDate: -1, _id: -1 }).skip((page-1)*limit).limit(limit).lean();
+    const counts = Object.fromEntries(await Promise.all(statuses.map(async state =>
+      [state, await Order.countDocuments({ status: state })])));
+    res.render("pages/Admin_Pages/admin-orders", { layout: "admin-layout.ejs", orders, counts, statuses, status, search,
+      pagination: { page, totalPages, totalOrders }, paymentState });
+  } catch (err) { next(err); }
+});
+
+router.get("/admin/api/order-alerts", isAdminAuthenticated, async (req, res, next) => {
+  try {
+    const [pending, latest] = await Promise.all([
+      Order.countDocuments({ status: "Pending" }),
+      Order.find({ status: "Pending" }).select("_id readableOrderId orderDate").sort({ orderDate: -1, _id: -1 }).limit(1).lean()
+    ]);
+    res.json({ pending, latest: latest[0] ? {
+      id: String(latest[0]._id), reference: latest[0].readableOrderId
+    } : null });
+  } catch (err) { next(err); }
+});
+
+router.get("/admin/orders/:id", isAdminAuthenticated, async (req, res, next) => {
+  try {
+    const order = await Order.findById(req.params.id).lean();
+    if (!order) return res.sendStatus(404);
+    const [owner, emails] = await Promise.all([
+      User.findById(order.userId).select("email").lean(),
+      OrderEmail.find({ orderId: order._id }).select("event audience state").sort({ createdAt: -1 }).lean()
+    ]);
+    res.render("pages/Admin_Pages/admin-order-detail", { layout: "admin-layout.ejs", order, owner, emails,
+      emailEnabled: Boolean(mailSettings()), nextStatuses: permitted(order), paymentState: paymentState(order) });
+  } catch (err) { next(err); }
+});
+
+router.get("/admin/orders/:id/invoice", isAdminAuthenticated, async (req, res, next) => {
+  try {
+    const order = await Order.findById(req.params.id).lean();
+    if (!order) return res.sendStatus(404);
+    res.render("pages/Main_Site_pages/invoice", { layout: false, order, paymentState: paymentState(order),
+      backUrl: "/admin/orders/" + order._id });
+  } catch (err) { next(err); }
 });
 
 router.get("/admin/orders/:id/receipt", isAdminAuthenticated, async (req, res, next) => {
@@ -609,35 +619,10 @@ router.get("/admin/orders/:id/receipt", isAdminAuthenticated, async (req, res, n
 });
 
 router.post("/admin/orders/:id/update-status", isAdminAuthenticated, async (req, res, next) => {
-  const { status } = req.body;
-  if (!Order.schema.path("status").enumValues.includes(status)) {
-    return res.status(400).json({ error: "Invalid order status." });
-  }
   try {
-    const result = await mongoose.connection.transaction(async session => {
-      const order = await Order.findById(req.params.id).session(session);
-      if (!order) return { code: 404, error: "Order not found." };
-      if (order.status === status) return {};
-      if (["Delivered", "Cancelled"].includes(order.status)) {
-        return { code: 409, error: "This order has already been closed." };
-      }
-      if (order.paymentMethod === "EasyPaisa" && !["Pending", "Cancelled"].includes(status)) {
-        if (!order.paymentScreenshot) return { code: 400, error: "Payment screenshot missing." };
-        if (order.status === "Pending" && status !== "Confirmed") {
-          return { code: 409, error: "Verify payment and confirm the order first." };
-        }
-      }
-      if (status === "Cancelled") {
-        for (const line of order.items) {
-          await Product.updateOne({ _id: line.productId }, { $inc: { inStock: line.quantity } }, { session });
-        }
-      }
-      order.status = status;
-      await order.save({ session });
-      return {};
-    });
+    const result = await updateFulfillment(req.params.id, req.body, req.session.adminId);
     if (result.error) return res.status(result.code).json({ error: result.error });
-    res.json({ success: true, newStatus: status });
+    res.json({ success: true, newStatus: result.newStatus });
   } catch (err) { next(err); }
 });
 

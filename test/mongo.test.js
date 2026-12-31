@@ -8,6 +8,10 @@ const Product = require("../model/products.models");
 const Order = require("../model/order.model");
 const { placeOrder, makeCart, catalogItem, CartConflict } = require("../services/checkout");
 const { address } = require("./fixtures");
+const User = require("../model/user.model");
+const OrderEmail = require("../model/order-email.model");
+const { updateFulfillment } = require("../services/order-fulfillment");
+const { processEmail } = require("../services/order-email");
 
 test("real MongoDB serializes stock, rolls back conflicts and deduplicates orders", async t => {
   const dbName = "qa_store_" + randomBytes(10).toString("hex");
@@ -17,12 +21,14 @@ test("real MongoDB serializes stock, rolls back conflicts and deduplicates order
       if (mongoose.connection.name === dbName) await mongoose.connection.dropDatabase();
     } finally { await mongoose.disconnect(); }
   });
-  await Promise.all([Product.init(), Order.init()]);
+  await Promise.all([Product.init(), Order.init(), User.init(), OrderEmail.init()]);
   const base = { description: "QA sample", price: 850, category: new mongoose.Types.ObjectId() };
   const first = await Product.create({ ...base, title: "First sample", inStock: 4 });
   const last = await Product.create({ ...base, title: "Last sample", inStock: 1 });
+  const settings = { key: "test-key", sender: "store@example.test", admin: "staff@example.test" };
+  const user = await User.create({ name: "QA", email: "buyer@example.test", password: "sample-password-hash" });
   const args = {
-    userId: new mongoose.Types.ObjectId(), shippingAddress: address, deliveryMethod: "Standard", paymentMethod: "COD",
+    userId: user._id, customerEmail: user.email, emailSettings: settings, shippingAddress: address, deliveryMethod: "Standard", paymentMethod: "COD",
   };
   const buyLast = () => placeOrder({ ...args, cart: makeCart([catalogItem(last, 1)]) });
   const concurrent = await Promise.allSettled([buyLast(), buyLast()]);
@@ -43,4 +49,34 @@ test("real MongoDB serializes stock, rolls back conflicts and deduplicates order
   assert.equal((await Order.findById(paid._id)).receiptData, undefined);
   const privateOrder = await Order.findById(paid._id).select("paymentScreenshot receiptData");
   assert.ok(privateOrder.receiptData.equals(receipt.data));
+  assert.equal(await OrderEmail.countDocuments(), 6);
+  const adminId = new mongoose.Types.ObjectId();
+  assert.equal((await updateFulfillment(paid._id, {status:"Confirmed"}, adminId, settings)).code, 400);
+  assert.equal((await updateFulfillment(paid._id, {status:"Confirmed", paymentVerified:true}, adminId, settings)).newStatus, "Confirmed");
+  assert.equal((await updateFulfillment(paid._id, {status:"Shipped", courier:"Sample Courier", trackingNumber:"QA-001"}, adminId, settings)).newStatus, "Shipped");
+  assert.equal((await updateFulfillment(paid._id, {status:"Delivered"}, adminId, settings)).newStatus, "Delivered");
+  assert.equal((await updateFulfillment(paid._id, {status:"Delivered"}, adminId, settings)).newStatus, "Delivered");
+  assert.equal(await OrderEmail.countDocuments(), 9);
+  const saved = await Order.findById(paid._id);
+  assert.equal(saved.history.length, 4);
+  assert.equal(saved.courier.trackingNumber,"QA-001");
+  assert.ok(saved.paymentVerifiedAt);
+  const calls = [];
+  let clock = Date.now();
+  const fake = async (url, options) => {
+    const payload = JSON.parse(options.body);
+    assert.equal(url,"https://api.resend.com/emails");
+    assert.ok(payload.to[0].endsWith("@example.test"));
+    calls.push({key: options.headers["Idempotency-Key"], payload});
+    return {ok:calls.length!==1, status:calls.length===1 ? 429 : 200};
+  };
+  assert.equal(await processEmail(settings, fake, () => new Date(clock)),true);
+  assert.equal(await OrderEmail.countDocuments({state:"Queued"}),9);
+  clock += 2*60000;
+  while (await processEmail(settings, fake, () => new Date(clock))) {}
+  assert.equal(await OrderEmail.countDocuments({state:"Accepted"}),9);
+  assert.equal(new Set(calls.map(call=>call.key)).size,9);
+  assert.equal(calls.length,10);
+  console.log("Fulfillment and durable order emails passed with an isolated provider stub");
+
 });

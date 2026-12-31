@@ -119,10 +119,34 @@ async function check() {
     await page.fill('#loginUsername', admin.username);
     await page.fill('#loginPassword', password);
     await page.click('form[action="/admin/login"] button');
-    await audit(['/admin/dashboard','/admin/orders','/admin/products','/admin/products/create',
+    const cod = orders[0];
+    const easy = orders[1];
+    const detail = '/admin/orders/' + cod._id;
+    await audit(['/admin/dashboard','/admin/orders',detail,detail+'/invoice','/admin/products','/admin/products/create',
       '/admin/products/edit/'+product._id,'/admin/categories','/admin/categories/create',
       '/admin/categories/edit/'+category._id,'/admin/customers','/admin/customers/'+user._id+'/orders','/admin/analytics']);
     await page.setViewportSize({width:390,height:844});
+    await visit('/admin/orders?status=Pending');
+    assert.ok(await page.isVisible('#pendingAlertCount'));
+    await page.waitForFunction(() => document.querySelector('#pendingAlertCount').textContent.includes('pending'));
+    await visit(detail);
+    await page.getByRole('button',{name:'Confirm order'}).click();
+    await page.waitForSelector('#trackingNumber');
+    await page.fill('#courier','Sample Courier');
+    await page.fill('#trackingNumber','QA-002');
+    await page.getByRole('button',{name:'Mark as shipped'}).click();
+    await page.waitForSelector('[name="paymentCollected"]');
+    assert.ok((await page.textContent('.tracking-facts')).includes('QA-002'));
+    await page.check('[name="paymentCollected"]');
+    await page.getByRole('button',{name:'Mark as delivered'}).click();
+    await page.getByText('This order is closed.').waitFor();
+    assert.equal(cod.status,'Delivered');
+    await visit('/admin/orders/'+easy._id);
+    await page.check('[name="paymentVerified"]');
+    await page.getByRole('button',{name:'Confirm order'}).click();
+    await page.waitForSelector('#trackingNumber');
+    assert.ok(easy.paymentVerifiedAt);
+    console.log('Admin fulfillment, pending alert, invoice and mobile COD/EasyPaisa controls passed');
     await page.getByLabel('Open admin menu').click();
     await page.locator('#adminMenu.show').waitFor();
     await page.getByLabel('Close menu').click();

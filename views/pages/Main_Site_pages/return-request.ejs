@@ -1,7 +1,7 @@
 <%- include('../../partials/pageHeading',{heading:"Returns & exchanges",section:"My account"}) %>
 <div class="ar-shell ar-space" style="max-width:900px">
   <a href="/profile#orders" class="btn btn-outline-primary mb-3">Back to my orders</a>
-  <section class="order-panel p-4 border bg-white">
+  <section class="order-panel p-3 p-sm-4 border bg-white" style="overflow-wrap:anywhere;min-width:0">
     <h2>Order #<%= order.readableOrderId %></h2>
     <p class="text-secondary">Delivered: <%= deliveryDate ? new Date(deliveryDate).toLocaleDateString('en-PK',{timeZone:'Asia/Karachi'}) : 'Date unavailable' %></p>
     <% if (error) { %><div class="alert alert-danger" role="alert"><%= error %></div><% } %>
@@ -19,8 +19,8 @@
       <form method="post" action="/orders/<%= order._id %>/return">
         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
         <div class="mb-3"><label for="returnType" class="form-label">Request type</label><select name="type" id="returnType" class="form-select" required><option value="Refund">Return for refund</option><option value="Exchange">Exchange</option></select></div>
-        <fieldset class="mb-3"><legend class="h5">Items to return</legend>
-          <% for(const item of order.items){ %><div class="d-flex align-items-center gap-3 py-3 border-bottom"><img src="<%= imageUrl(item.picture) %>" width="54" height="72" alt="" style="object-fit:cover"><div class="flex-grow-1"><label for="qty-<%= item._id %>"><strong><%= item.title %></strong></label><small class="d-block">Ordered <%= item.quantity %> · PKR <%= item.price %> each<%= item.size?' · '+item.size:'' %></small></div><input class="form-control" style="max-width:85px" id="qty-<%= item._id %>" aria-label="Quantity of <%= item.title %> to return" name="quantities[<%= item._id %>]" type="number" min="0" max="<%= item.quantity %>" value="0" required></div><% } %>
+        <fieldset class="mb-3" style="min-width:0"><legend class="h5">Items to return</legend>
+          <% for(const item of order.items){ %><div class="d-flex align-items-center gap-3 py-3 border-bottom"><img src="<%= imageUrl(item.picture) %>" width="54" height="72" alt="" style="object-fit:cover"><div class="flex-grow-1" style="min-width:0"><label for="qty-<%= item._id %>"><strong><%= item.title %></strong></label><small class="d-block">Ordered <%= item.quantity %> · PKR <%= item.price %> each<%= item.size?' · '+item.size:'' %></small></div><input class="form-control" style="width:70px;flex:0 0 70px;padding-inline:6px" id="qty-<%= item._id %>" aria-label="Quantity of <%= item.title %> to return" name="quantities[<%= item._id %>]" type="number" min="0" max="<%= item.quantity %>" value="0" required></div><% } %>
         </fieldset>
         <label for="returnReason" class="form-label">Reason for return</label><textarea name="reason" class="form-control mb-3" id="returnReason" rows="4" minlength="10" maxlength="1000" required placeholder="Describe the item issue or preferred exchange. Do not include payment details."></textarea>
         <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="condition" value="yes" required> I have read the <a href="/return-policy">return policy</a> and understand that staff will inspect the items before approval.</label>
@@ -31,4 +31,5 @@
     <% } %>
   </section>
 </div>
+
 

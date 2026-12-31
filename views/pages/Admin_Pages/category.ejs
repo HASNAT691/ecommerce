@@ -40,12 +40,12 @@
                   title="Edit">
                   <i class="fa fa-pen"></i>
                 </a>
-                <form action="/admin/categories/delete/<%= categories[i]._id %>" method="post" class="d-inline" data-confirm="Delete this category?">
+                <% if (!["Stitched", "Footwear"].includes(categories[i].categoryName)) { %><form action="/admin/categories/delete/<%= categories[i]._id %>" method="post" class="d-inline" data-confirm="Delete this category?">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                   <button class="btn btn-outline-danger btn-sm" aria-label="Delete category">
                     <i class="fa fa-trash"></i>
                   </button>
-                </form>
+                </form><% } %>
               </td>
             </tr>
             <% } %>

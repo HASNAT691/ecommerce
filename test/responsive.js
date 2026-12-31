@@ -40,7 +40,7 @@ async function check() {
         console.log('Measured', path);
       }
     };
-    await audit(['/','/secondpage?category=Stitched','/user/login','/user/register',
+    await audit(['/','/secondpage?category=Stitched','/secondpage?category=Footwear','/secondpage?category=Footwear&subcategory=Men','/secondpage?category=Footwear&subcategory=Women','/user/login','/user/register',
       '/product/' + product._id,'/about-us','/track-order','/return-policy','/shipping-policy','/terms-conditions','/privacy-policy']);
     await page.setViewportSize({width:320,height:740});
     await page.getByLabel('Open menu').click();

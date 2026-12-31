@@ -92,6 +92,17 @@ The email queue test uses a fake provider and local MongoDB. No live customer em
   supplies the official endpoint, status schema and authentication documentation.
   Do not send real parcel data or credentials to unofficial APIs.
 
+### Footwear collection
+
+The storefront combines former Ready-to-Wear products with Stitched. On startup,
+an idempotent MongoDB transaction merges matching legacy category records and
+reassigns their products to Stitched without deleting products or changing
+their subcategory labels. Footwear is initialized separately with Men and Women.
+Existing footwear items with no audience remain visible in All Footwear; assign
+an audience in the admin product form to include them in an audience filter.
+Add products under Footwear and choose Men or Women, with sizes such as EU 40.
+Old Ready-to-Wear catalog links continue working.
+
 ### Enable production email delivery later
 
 1. Register a domain that the store owns. Open Resend Domains and add a sending

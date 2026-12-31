@@ -1,7 +1,7 @@
 name: Store review
 on:
   push:
-    branches: [codex/al-rehan-storefront, codex/al-rehan-final-improvements, main]
+    branches: [codex/al-rehan-storefront, codex/al-rehan-final-improvements, codex/al-rehan-footwear, main]
 permissions:
   contents: read
 jobs:
@@ -46,7 +46,7 @@ jobs:
               await pause(15000);
               try {
                 const home = await get('/');
-                if (!home.includes('/css/heritage.css')) continue;
+                if (!home.includes('/css/heritage.css') || !home.includes('/images/footwear.jpg')) continue;
                 if (!(await get('/css/heritage.css')).includes('.checkout-success')) continue;
                 assert.ok((await get('/js/checkout.js')).includes('placeOrderBtn'));
                 const checkout = await fetch(origin + '/checkout', {redirect:'manual',signal:AbortSignal.timeout(20000)});
@@ -62,7 +62,7 @@ jobs:
                 assert.match(home,/Threads of /);
                 assert.equal(JSON.parse(await get('/health')).ready,true);
                 console.log('Store and database ready');
-                for (const url of ['/secondpage?category=Stitched','/user/login','/track-order','/about-us','/shipping-policy','/admin/login']) {
+                for (const url of ['/secondpage?category=Stitched','/secondpage?category=Footwear&subcategory=Men','/secondpage?category=Footwear&subcategory=Women','/user/login','/track-order','/about-us','/shipping-policy','/admin/login']) {
                   const page = await get(url);
                   assert.match(page,/\/css\/heritage\.css/);
                   assert.match(page,/<h1\b/);

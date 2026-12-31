@@ -20,7 +20,7 @@
                     name="categoryName"
                     class="form-control form-control-underline"
                     type="text"
-                    value="<%= category.categoryName %>"
+                    value="<%= category.categoryName %>" <%= ["Stitched", "Footwear"].includes(category.categoryName) ? "readonly" : "" %>
                     minlength="2" maxlength="50"
                     required>
             <div class="invalid-feedback">Category name is required.</div>

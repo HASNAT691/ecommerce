@@ -22,6 +22,18 @@ test("real MongoDB serializes stock, rolls back conflicts and deduplicates order
     } finally { await mongoose.disconnect(); }
   });
   await Promise.all([Product.init(), Order.init(), User.init(), OrderEmail.init()]);
+  const Category = require("../model/category.model");
+  const { ensureCatalogCategories } = require("../services/catalog");
+  const stitched = await Category.create({categoryName:"Stitched",subcategories:["Shirts"]});
+  const ready = await Category.create({categoryName:"Ready to Wear",subcategories:["Kurtis"]});
+  const garment = await Product.create({title:"Legacy garment",description:"QA",price:100,inStock:1,category:ready._id,subcategories:["Kurtis"]});
+  await ensureCatalogCategories();
+  await ensureCatalogCategories();
+  assert.equal(String((await Product.findById(garment._id)).category),String(stitched._id));
+  assert.deepEqual((await Category.findById(stitched._id)).subcategories,["Shirts","Kurtis"]);
+  assert.equal(await Category.countDocuments({categoryName:/ready.to.wear/i}),0);
+  assert.equal(await Category.countDocuments({categoryName:"Footwear"}),1);
+  assert.deepEqual((await Category.findOne({categoryName:"Footwear"})).subcategories,["Men","Women"]);
   const base = { description: "QA sample", price: 850, category: new mongoose.Types.ObjectId() };
   const first = await Product.create({ ...base, title: "First sample", inStock: 4 });
   const last = await Product.create({ ...base, title: "Last sample", inStock: 1 });

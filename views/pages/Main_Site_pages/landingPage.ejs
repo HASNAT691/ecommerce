@@ -14,10 +14,13 @@
   <section class="ar-shell ar-section" id="collections" aria-labelledby="categories">
     <h2 class="ar-title" id="categories"><%- include('../../partials/ornament') %>Shop by Category<%- include('../../partials/ornament') %></h2>
     <div class="ar-categories">
-      <% ['Stitched', 'Unstitched', 'Ready-to-Wear', 'Kids'].forEach((name, index) => { %>
+      <% ['Stitched', 'Unstitched', 'Footwear', 'Kids'].forEach((name, index) => { %>
         <a href="/secondpage?category=<%= name %>" class="ar-collection">
-          <span class="ar-portrait"><span class="ar-fabric ar-fabric-<%= index %>"></span></span>
-          <span class="ar-category-label"><%= name === 'Ready-to-Wear' ? 'Ready to Wear' : name %><i class="bi bi-arrow-up-right"></i></span>
+          <span class="ar-portrait">
+            <% if (name === "Footwear") { %><img class="ar-footwear-photo" src="/images/footwear.jpg" alt="" loading="lazy"><% } else { %><span class="ar-fabric ar-fabric-<%= index %>"></span><% } %>
+          </span>
+          <span class="ar-category-label"><%= name %><i class="bi bi-arrow-up-right"></i></span>
+          <% if (name === "Footwear") { %><span class="ar-category-note">Men &amp; Women</span><% } %>
         </a>
       <% }) %>
     </div>
@@ -34,7 +37,7 @@
     <div class="ar-shell">
       <a href="/shipping-policy"><i class="bi bi-truck"></i><span>Delivery across Pakistan<small>Standard shipping from PKR 190</small></span></a>
       <a href="/track-order"><i class="bi bi-box-seam"></i><span>Track your order<small>Follow your parcel with your order ID</small></span></a>
-      <a href="https://wa.me/923441222667"><i class="bi bi-whatsapp"></i><span>Personal assistance<small>Chat with us about fabrics and sizes</small></span></a>
+      <a href="https://wa.me/923441222667"><i class="bi bi-whatsapp"></i><span>Personal assistance<small>Chat with us about styles and sizes</small></span></a>
     </div>
   </div>
 </main>

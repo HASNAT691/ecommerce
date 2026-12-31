@@ -12,7 +12,7 @@ const { literalSearch } = require("../services/validation");
 const { shipping, makeCart, placeOrder, CartConflict } = require("../services/checkout");
 const Order = require("../model/order.model");
 
-const { app, user, admin, product, category, password, orders } = fixtures(mock);
+const { app, user, admin, product, category, footwear, password, orders } = fixtures(mock);
 const productId = String(product._id);
 let server, origin;
 before(async () => {
@@ -304,6 +304,50 @@ test("sizes are separate lines but share stock, with size-specific edits and rem
   } finally { product.sizes = []; }
 });
 
+test("footwear audiences, legacy clothing and storefront filters stay separated", async () => {
+  const request = client();
+  const catalog = async path => (await request("/api/products?" + path)).json.products.map(p => p.title);
+  assert.deepEqual(await catalog("category=Footwear"), ["Tan leather chappal", "Embroidered khussa"]);
+  assert.deepEqual(await catalog("category=Footwear&subcategory=Men"), ["Tan leather chappal"]);
+  assert.deepEqual(await catalog("category=Footwear&subcategory=Women"), ["Embroidered khussa"]);
+  assert.deepEqual(await catalog("category=Footwear&subcategory=Men%27s"), ["Tan leather chappal"]);
+  assert.deepEqual(await catalog("category=Stitched"), ["Lawn & cotton", "Legacy kurti"]);
+  assert.deepEqual(await catalog("category=Ready-to-Wear"), ["Lawn & cotton", "Legacy kurti"]);
+  assert.deepEqual(await catalog("category=Ready-to-Wear&subcategory=Kurtis"), ["Legacy kurti"]);
+  assert.deepEqual(await catalog("search=ready%20to%20wear"), ["Lawn & cotton", "Legacy kurti"]);
+  const shop = await request("/secondpage?category=Footwear&subcategory=Women&sort=price_asc");
+  checkPage(shop);
+  assert.match(shop.text, /Women&#39;s Footwear/);
+  assert.match(shop.text, /id="footwearAudience"/);
+  assert.match(shop.text, /value="Women" selected/);
+  assert.match(shop.text, /value="price_asc" selected/);
+  assert.doesNotMatch(shop.text, /Tan leather chappal/);
+  assert.equal((await request("/api/products?category=Footwear&subcategory=invalid")).status, 400);
+});
+
+test("admin can classify footwear but cannot save missing or invalid audiences", async () => {
+  const request = client();
+  assert.equal((await request("/admin/login", {username: admin.username, password})).status, 302);
+  const form = await request("/admin/products/create");
+  checkPage(form);
+  assert.match(form.text, /data-subs="Men\|Women"/);
+  const submit = audience => {
+    const data = new FormData();
+    for (const [name,value] of Object.entries({title:"New shoe", description:"QA shoe", price:"2400", inStock:"2", category:String(footwear._id), sizes:"EU 40, EU 41"})) data.set(name,value);
+    if (audience) data.set("subcategories", audience);
+    return request("/admin/products/create",data);
+  };
+  assert.equal((await submit("")).status,400);
+  assert.equal((await submit("Kurtis")).status,400);
+  assert.equal((await submit("Men")).status,302);
+  const results = (await request("/api/products?category=Footwear&subcategory=Men")).json.products;
+  const added = results.find(p => p.title === "New shoe");
+  assert.deepEqual(added.subcategories,["Men"]);
+  assert.deepEqual(added.sizes,["EU 40","EU 41"]);
+  assert.equal((await request("/admin/categories/create",{categoryName:"Ready to Wear"})).status,409);
+  assert.equal((await request("/admin/categories/delete/" + footwear._id, {})).status,409);
+});
+
 test("storefront artwork and navigation are present and category links return catalog pages", async () => {
   const request = client();
   const home = await request("/");
@@ -311,17 +355,21 @@ test("storefront artwork and navigation are present and category links return ca
   assert.match(home.text, /id="arSearch"/);
   assert.match(home.text, /id="arDrawer"/);
   assert.match(home.text, /href="\/product\/[a-f0-9]{24}"/);
-  for (const file of ["haveli", "collections"]) {
+  for (const file of ["haveli", "collections", "footwear"]) {
     const asset = await request("/images/" + file + ".jpg");
     assert.equal(asset.status, 200);
     assert.equal(asset.headers.get("content-type"), "image/jpeg");
     assert.equal(asset.buffer.subarray(-2).toString("hex"), "ffd9");
   }
-  for (const category of ["Stitched", "Unstitched", "Ready-to-Wear", "Kids"]) {
+  for (const category of ["Stitched", "Unstitched", "Footwear", "Kids"]) {
     const url = "/secondpage?category=" + category;
     assert.ok(home.text.includes('href="' + url + '"'));
     checkPage(await request(url));
   }
+  assert.doesNotMatch(home.text, /Ready.to.Wear/i);
+  assert.match(home.text, /Men &amp; Women/);
+  assert.match(home.text, /category=Footwear&amp;subcategory=Men/);
+  assert.match(home.text, /category=Footwear&amp;subcategory=Women/);
   const about = await request("/about-us");
   assert.match(about.text, /PKR 190/);
   assert.doesNotMatch(about.text, /PKR 200/);

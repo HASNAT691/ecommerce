@@ -37,6 +37,13 @@ function fixtures(mock) {
   const category = new Category({ categoryName: "Stitched", subcategories: ["Co-ord", "Women's"] });
   const product = new Product({ title: "Lawn & cotton", description: "Printed suit", price: 1200,
     inStock: 8, images: [], category: category._id });
+  const legacy = new Category({ categoryName: "Ready-to-Wear", subcategories: ["Kurtis"] });
+  const footwear = new Category({ categoryName: "Footwear", subcategories: ["Men", "Women"] });
+  const legacyProduct = new Product({ title: "Legacy kurti", description: "Tailored cotton", price: 1400, inStock: 3, category: legacy._id, subcategories: ["Kurtis"] });
+  const mensShoe = new Product({ title: "Tan leather chappal", description: "Men’s sandals", price: 2600, inStock: 4, category: footwear._id, subcategories: ["Men"], sizes: ["EU 40", "EU 41"] });
+  const womensShoe = new Product({ title: "Embroidered khussa", description: "Women’s flats", price: 2200, inStock: 5, category: footwear._id, subcategories: ["Women"], sizes: ["EU 37", "EU 38"] });
+  const categories = [category, legacy, footwear];
+  const products = [product, legacyProduct, mensShoe, womensShoe];
   const orders = [];
   let wishlist;
   const same = (id, doc) => String(id) === String(doc._id);
@@ -48,18 +55,23 @@ function fixtures(mock) {
   mock.method(User.prototype, "save", async function () { await this.validate(); return this; });
   mock.method(Admin, "findOne", ({ username }) => username === admin.username ? admin : null);
   mock.method(Admin, "exists", ({ _id }) => same(_id, admin));
-  mock.method(Category, "find", (filter = {}) => query(!filter.categoryName || filter.categoryName.test(category.categoryName) ? [category] : []));
-  mock.method(Category, "findById", id => query(same(id, category) ? category : null));
-  mock.method(Category, "findOne", ({ categoryName }) => categoryName.test(category.categoryName) ? category : null);
-  mock.method(Product, "findById", id => query(same(id, product) ? product : null));
-  mock.method(Product, "find", (filter = {}) => {
-    const matches = (!filter.$or || filter.$or.some(condition =>
-      Object.entries(condition).some(([key, pattern]) => pattern.$in ? pattern.$in.some(id => same(id, category)) : pattern.test(product[key])))) &&
-      (!filter.category || same(filter.category, category)) && !filter._id?.$ne;
-    return query(matches ? [product] : []);
-  });
+  mock.method(Category, "find", (filter = {}) => query(categories.filter(cat => !filter.categoryName || filter.categoryName.test(cat.categoryName))));
+  mock.method(Category, "findById", id => query(categories.find(cat => same(id, cat))));
+  mock.method(Category, "findOne", ({ categoryName }) => categories.find(cat => categoryName.test(cat.categoryName)));
+  mock.method(Product, "findById", id => query(products.find(p => same(id, p))));
+  function matchesProduct(item, filter = {}) {
+    return Object.entries(filter).every(([key, pattern]) => {
+      if (key === "$or") return pattern.some(condition => matchesProduct(item, condition));
+      if (pattern.$in) return pattern.$in.some(id => String(id) === String(item[key]));
+      if (pattern.$ne) return String(pattern.$ne) !== String(item[key]);
+      if (pattern instanceof RegExp) return [].concat(item[key] || []).some(value => pattern.test(value));
+      return String(pattern) === String(item[key]);
+    });
+  }
+  mock.method(Product, "find", (filter = {}) => query(products.filter(item => matchesProduct(item, filter))));
+  mock.method(Product.prototype, "save", async function () { await this.validate(); if (!products.includes(this)) products.push(this); return this; });
   mock.method(Product, "exists", ({ images }) => product.images.some(file => images.$in.includes(file)));
-  mock.method(Product, "countDocuments", () => 1);
+  mock.method(Product, "countDocuments", filter => products.filter(item => matchesProduct(item, filter)).length);
   mock.method(Product, "findOneAndUpdate", (filter, update, options) => {
     if (!options.session || !same(filter._id, product) || filter.price !== product.price ||
         product.inStock < filter.inStock.$gte) return null;
@@ -108,7 +120,7 @@ function fixtures(mock) {
     catch (error) { product.inStock = stock; throw error; }
   });
   const app = createApp(configuration({}));
-  return { app, user, admin, password, product, category, orders };
+  return { app, user, admin, password, product, category, footwear, orders };
 }
 module.exports = { fixtures, address };
 

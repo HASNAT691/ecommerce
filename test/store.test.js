@@ -77,7 +77,7 @@ async function prepare(request, qty = 1) {
   const page = await request("/checkout");
   checkPage(page);
   assert.match(page.text, /id="screenshot"[^>]+disabled/);
-  const key = page.text.match(/append\("checkoutKey", "([\w-]+)"\)/)[1];
+  const key = page.text.match(/name="checkoutKey" value="([\w-]+)"/)[1];
   const data = new FormData();
   for (const [k, v] of Object.entries({ ...address, paymentMethod: "COD", deliveryMethod: "Standard", checkoutKey: key })) data.set(k, v);
   return data;
@@ -197,6 +197,8 @@ test("COD checkout, duplicate prevention, public tracking and owner view", async
   assert.equal(result.status, 200, result.text);
   const order = orders.at(-1);
   assert.equal(order.total, 2640);
+  assert.equal(result.json.total, order.total);
+  assert.equal(result.json.paymentMethod, "COD");
   assert.equal(product.inStock, before - 2);
   assert.equal(order.status, "Pending");
   assert.equal(order.paymentScreenshot, null);

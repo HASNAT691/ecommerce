@@ -123,7 +123,10 @@ router.post("/checkout", isAuthenticated, checkoutLimiter, parseImages("receipt"
       cart, userId: req.user._id, deliveryMethod, paymentMethod, shippingAddress, receipt: req.images[0],
     });
     delete req.session.cart;
-    res.json({ success: true, orderId: order._id, readableOrderId: order.readableOrderId });
+    res.json({
+      success: true, orderId: order._id, readableOrderId: order.readableOrderId,
+      total: order.total, paymentMethod: order.paymentMethod,
+    });
   } catch (err) {
     if (err instanceof CartConflict || err.code === 11000) {
       return res.status(409).json({ error: "Stock, price or order status changed. Review your cart and orders." });

@@ -124,3 +124,39 @@
   .track-card .input-group>.form-control { width:100%; }
   .ar-store #content :is(.form-control,.form-select) { font-size:16px; }
 }
+
+/* Checkout keeps the address and both choices in reach without collapsed panels. */
+.ar-checkout .checkout-step {
+  margin:0 0 18px; min-width:0; padding:var(--inset);
+  background:var(--paper); border:1px solid var(--line); border-radius:4px;
+}
+.ar-checkout .checkout-step :is(h2,legend) {
+  float:none; width:auto; margin:0 0 16px; color:var(--pine);
+  font:600 clamp(26px,2.2vw,36px)/1.12 var(--serif);
+}
+.ar-checkout .checkout-step legend { float:left; }
+.ar-checkout .checkout-step legend+label { clear:both; }
+.checkout-step p,.checkout-step small { color:#56584f; font-size:14px; }
+.checkout-step .form-label { font-weight:500; font-size:14px; }
+.checkout-step input[readonly] { color:#51574f; background:var(--wash); }
+.checkout-step input { scroll-margin-block:72px; }
+.checkout-option {
+  cursor:pointer; display:flex; align-items:center; gap:12px; padding:14px;
+  margin-top:10px; border:1px solid var(--line); border-radius:3px;
+}
+.checkout-option:has(:checked) { border-color:var(--pine); background:#f2f5ed; }
+.checkout-option .form-check-input { margin:0; flex-shrink:0; }
+.checkout-option small { display:block; }
+.checkout-option strong { margin-left:auto; font-size:14px; white-space:nowrap; }
+#checkoutFeedback { padding:14px; border-left:3px solid #922c21; background:#fff0e9; color:#7b241a; margin-bottom:12px; }
+#checkoutFeedback a { display:inline-block; margin:6px 15px 0 0; }
+.ar-checkout [hidden] { display:none!important; }
+.ar-checkout .checkout-success { margin:0 auto; max-width:650px; padding-block:50px; border-top:3px solid var(--gold); }
+.ar-checkout .checkout-success h2 { margin-top:24px; font-size:clamp(36px,4vw,54px); }
+.ar-checkout .checkout-success .btn { margin:4px; }
+#placedOrderId { font-size:clamp(17px,2vw,24px); letter-spacing:.06em; user-select:all; }
+@media (max-width:480px) {
+  .checkout-option { padding:12px 9px; gap:8px; font-size:15px; }
+  .checkout-step .form-control[type=file] { padding-right:0; }
+  .ar-checkout .checkout-success .btn { width:100%; margin-inline:0; }
+}

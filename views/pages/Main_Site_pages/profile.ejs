@@ -653,3 +653,9 @@
       <% } %>
   });
 </script>
+
+<script nonce="<%= nonce %>">
+  window.addEventListener('DOMContentLoaded', () => {
+    if (location.hash === '#orders') document.getElementById('v-pills-orders-tab')?.click();
+  });
+</script>

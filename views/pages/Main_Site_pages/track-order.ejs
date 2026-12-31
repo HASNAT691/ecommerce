@@ -79,5 +79,10 @@
                     noOrderFound.style.display = 'block'; // Show "not found" message on network error
                 }
             });
+            const trackingId = location.hash.slice(1);
+            if (/^[0-9A-F]{16}$/i.test(trackingId)) {
+                orderIdInput.value = trackingId;
+                trackOrderForm.requestSubmit();
+            }
         });
     </script>

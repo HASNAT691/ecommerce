@@ -47,6 +47,12 @@ jobs:
               try {
                 const home = await get('/');
                 if (!home.includes('/css/heritage.css')) continue;
+                if (!(await get('/css/heritage.css')).includes('.checkout-success')) continue;
+                assert.ok((await get('/js/checkout.js')).includes('placeOrderBtn'));
+                const checkout = await fetch(origin + '/checkout', {redirect:'manual',signal:AbortSignal.timeout(20000)});
+                assert.equal(checkout.status,302);
+                assert.equal(checkout.headers.get('location'),'/user/login');
+                console.log('Checkout assets and sign-in redirect ready');
                 assert.match(home,/Threads of /);
                 assert.equal(JSON.parse(await get('/health')).ready,true);
                 console.log('Store and database ready');
@@ -56,7 +62,6 @@ jobs:
                   assert.match(page,/<h1\b/);
                   console.log('OK',url);
                 }
-                assert.ok((await get('/css/heritage.css')).includes('.ar-banner'));
                 return;
               } catch (error) { console.log('Waiting for store',error.name, error.cause?.code || ''); }
             }

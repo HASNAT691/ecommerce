@@ -5,6 +5,7 @@ const rateLimit = require("express-rate-limit");
 const { validateStringFields } = require("../middlewares/validation.middleware");
 const User = require("../model/user.model"); // Adjust path as per your project structure
 const { paymentState } = require("../services/order-fulfillment");
+const { carrierTrackingUrl } = require("../services/courier-tracking");
 const Order = require("../model/order.model"); // Adjust path
 
 // Limit auth requests to prevent brute-force
@@ -297,7 +298,7 @@ router.get("/api/orders/:id", isAuthenticated, async (req, res) => {
     res.json({ order: {
       readableOrderId, status, total, subtotal, shippingCharge, orderDate, shippingAddress,
       paymentMethod: order.paymentMethod, paymentState: paymentState(order),
-      courier: order.courier?.trackingNumber ? { name: order.courier.name, trackingNumber: order.courier.trackingNumber } : null,
+      courier: order.courier?.trackingNumber ? { name: order.courier.name, trackingNumber: order.courier.trackingNumber, ...(carrierTrackingUrl(order.courier.name) ? {trackingUrl:carrierTrackingUrl(order.courier.name)} : {}) } : null,
       items: items.map(({ title, price, quantity, picture, size }) => ({
         title, price, quantity, size, picture: imageUrl(picture),
       })),
@@ -340,3 +341,5 @@ router.get("/return-policy", (req, res) => {
 });
 
 module.exports = router;
+
+

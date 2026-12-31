@@ -1,7 +1,7 @@
 name: Store review
 on:
   push:
-    branches: [codex/al-rehan-storefront, main]
+    branches: [codex/al-rehan-storefront, codex/al-rehan-final-improvements, main]
 permissions:
   contents: read
 jobs:
@@ -75,3 +75,4 @@ jobs:
           }
           check().catch(error => { console.error(error.message); process.exitCode=1; });
           NODE
+

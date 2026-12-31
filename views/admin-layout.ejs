@@ -3,11 +3,11 @@
 <%
   const [, , area, action] = currentPath.split('/');
   const nav = [
-    ['dashboard','Dashboard','grid'], ['orders','Orders','bag'], ['products','Products','tags'],
+    ['dashboard','Dashboard','grid'], ['orders','Orders','bag'], ['returns','Returns','arrow-return-left'], ['products','Products','tags'],
     ['categories','Categories','collection'], ['customers','Customers','people'], ['analytics','Analytics','bar-chart']
   ];
   const group = nav.find(([key]) => key===area)?.[1] || 'Store';
-  const title = action && area==='orders' ? 'Order details' : action && area==='customers' ? 'Order history' :
+  const title = area==='orders' && currentPath.endsWith('/return') ? 'Return details' : action && area==='orders' ? 'Order details' : action && area==='customers' ? 'Order history' :
     action && ['products','categories'].includes(area) ? (action==='edit'?'Edit ':'Add ') + (area==='products'?'product':'category') : group;
 %>
 <head>
@@ -17,7 +17,7 @@
   <%- include('./partials/head') %>
   <link rel="stylesheet" href="/css/adminSB.css">
   <% if (area==='analytics') { %>
-    <script nonce="<%= nonce %>" src="https://cdn.jsdelivr.net/npm/chart.js@4.4.9/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="/css/adminAnalytics.css">
   <% } %>
   <script nonce="<%= nonce %>" src="/js/adminForms.js"></script>
 </head>
@@ -44,3 +44,4 @@
   <script nonce="<%= nonce %>" src="/js/order-alerts.js" defer></script>
 </body>
 </html>
+

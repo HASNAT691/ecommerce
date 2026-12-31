@@ -1,49 +1,16 @@
+.analytics-kpis small { color:#65776f; font-size:.75rem; }
+.analytics-kpis strong { overflow-wrap:anywhere; }
+.analytics-grid {display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:1.25rem; align-items:start}
+.analytics-trend {display:flex; gap:8px; overflow-x:auto; padding:8px 0 12px; min-height:220px;}
+.trend-column {min-width:54px; flex:1; display:flex; flex-direction:column; align-items:center; text-align:center;}
+.trend-value {font-size:10px; min-height:30px; color:#345b4d; overflow-wrap:anywhere;}
+.trend-track {display:flex; align-items:flex-end; justify-content:center; height:142px; width:100%; border-bottom:1px solid #d9c8a5;}
+.trend-bar {background:linear-gradient(#a98b51,#174a3a); width:65%; min-width:12px; border-radius:4px 4px 0 0;}
+.trend-bar.negative {background:#a5493e;}
+.trend-column small {font-size:11px; padding:6px 0}
+.analytics-status {display:flex; justify-content:space-between; color:inherit; text-decoration:none; margin-top:12px;}
+.analytics-progress {height:6px;background:#e9e3d6;border-radius:5px;overflow:hidden;margin-top:5px;}
+.analytics-progress div {height:100%;background:#a98b51}
+.analytics-empty {padding:60px 12px;text-align:center;background:#f5f0e5;color:#637268}
+@media(max-width:900px){.analytics-grid{grid-template-columns:1fr}}
 
-body {
-    font-family: Arial, sans-serif;
-    background-color: #f1f1f1;
-    margin: 0;
-    padding: 0;
-}
-
-.content-container {
-    padding: 20px;
-    background-color: #00bfff; /* Sky Blue background */
-    min-height: 100vh;
-}
-
-.section {
-    background-color: white;
-    padding: 15px; /* Reduced padding for a compact look */
-    margin-bottom: 20px; /* Reduced bottom margin */
-    border-radius: 10px;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-}
-
-h2 {
-    color: #333;
-    font-size: 1.25rem; /* Slightly smaller heading size */
-}
-
-.data-table th, .data-table td {
-    padding: 8px; /* Reduced padding for compact table cells */
-    text-align: left;
-}
-
-.data-table th {
-    background-color: #00bfff;
-    color: white;
-}
-
-.chart-container {
-    position: relative;
-    height: 250px; /* Reduced chart height */
-    margin-bottom: 20px;
-}
-
-/* Styling for small devices */
-@media (max-width: 767px) {
-    .chart-container {
-        height: 200px; /* Even smaller height for mobile devices */
-    }
-}

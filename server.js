@@ -98,6 +98,7 @@ function createApp({ production, secret, store }) {
   app.use(require("./routes/cart.router"));
   app.use(require("./routes/wishlist.router"));
   app.use(require("./routes/user.router"));
+  app.use(require("./routes/returns.router"));
   app.use(require("./routes/admin/products.router"));
   app.get("/", async (req, res, next) => {
     try {
@@ -159,3 +160,4 @@ if (require.main === module) {
   });
 }
 module.exports = { createApp, configuration };
+

@@ -8,6 +8,7 @@ const schema = new mongoose.Schema({
   to: { type: String, required: true },
   subject: { type: String, required: true },
   text: { type: String, required: true },
+  html: String,
   state: { type: String, enum: ["Queued", "Sending", "Accepted", "Failed"], default: "Queued" },
   attempts: { type: Number, default: 0 },
   nextAttemptAt: { type: Date, default: Date.now },
@@ -19,3 +20,4 @@ schema.index({ orderId: 1, event: 1, audience: 1 }, { unique: true });
 schema.index({ state: 1, nextAttemptAt: 1 });
 schema.index({ purgeAt: 1 }, { expireAfterSeconds: 0 });
 module.exports = mongoose.model("OrderEmail", schema);
+

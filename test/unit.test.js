@@ -98,3 +98,50 @@ test("literal searches treat punctuation as catalog text", () => {
   assert.ok(literalSearch("test(name)+[a-z].*").test("test(name)+[a-z].*"));
   assert.ok(!literalSearch(".*").test("lawn"));
 });
+
+test("branded transactional email escapes markup and preserves plain text", () => {
+  const {emailJobs}=require("../services/order-email");
+  const {carrierTrackingUrl}=require("../services/courier-tracking");
+  const order={_id:"000000000000000000000001",readableOrderId:"AAAAAAAAAAAAAAAA",status:"Pending",paymentMethod:"COD",total:1000,items:[{title:"<img onerror=alert(1)> & silk",price:1000,quantity:1}]};
+  const settings={key:"test",sender:"store@example.test",admin:"staff@example.test"};
+  const received=emailJobs(order,"Received","buyer@example.test",settings);
+  assert.strictEqual(received.length,2);
+  for(const job of received) {
+    assert.match(job.html,/AL-REHAN/);
+    assert.match(job.html,/#103a30/);
+    assert.match(job.html,/&lt;img onerror=alert\(1\)&gt; &amp; silk/);
+    assert.doesNotMatch(job.html,/<img onerror/);
+    assert.match(job.text,/PKR/);
+  }
+  const shipped=emailJobs({...order,status:"Shipped",courier:{name:"Leopards Courier",trackingNumber:"QA-001"}},"Shipped","buyer@example.test",settings)[0];
+  assert.match(shipped.html,/QA-001/);
+  assert.ok(shipped.html.includes(carrierTrackingUrl("Leopards")));
+  assert.strictEqual(carrierTrackingUrl("Other"),null);
+  const returned=emailJobs({...order,returnRequest:{type:"Refund",refundAmount:500}},"ReturnRefunded","buyer@example.test",settings)[0];
+  assert.match(returned.html,/Refund recorded/);
+  assert.match(returned.text,/500.00/);
+});
+test("return window uses recorded delivery and rejects invalid quantity input", () => {
+  const {eligible, requestedLines, refundLimit}=require("../services/order-returns");
+  const now=new Date("2026-12-31T12:00:00Z");
+  const line={_id:"a".repeat(24),price:399.99,quantity:2};
+  const order={status:"Delivered",items:[line],history:[{status:"Delivered",at:new Date(+now-86400000*7)}]};
+  assert.ok(eligible(order,now));
+  assert.ok(!eligible(order,new Date(+now+1)));
+  assert.ok(!eligible({...order,status:"Shipped"},now));
+  assert.ok(!eligible({...order,history:[]},now));
+  assert.ok(!eligible({...order,returnRequest:{status:"Requested"}},now));
+  assert.strictEqual(requestedLines(order,{[line._id]:3}),null);
+  assert.strictEqual(requestedLines(order,{[line._id]:{ $gt:1 }}),null);
+  const lines=requestedLines(order,{[line._id]:"2"});
+  assert.strictEqual(refundLimit(order,lines),799.98);
+});
+test("analytics calendar uses Pakistan day boundaries and validates range", () => {
+  const {rangeFor}=require("../services/sales-analytics");
+  const now=new Date("2026-12-31T20:00:00Z");
+  const range=rangeFor("7",now);
+  assert.strictEqual(range.start.toISOString(),"2026-12-25T19:00:00.000Z");
+  assert.strictEqual(range.end.toISOString(),"2027-01-01T19:00:00.000Z");
+  assert.strictEqual(rangeFor("all",now).start,null);
+  assert.strictEqual(rangeFor("bad",now).days,30);
+});

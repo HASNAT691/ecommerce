@@ -65,3 +65,53 @@ Configure the following **secret environment variables** on Render; never commit
 Verify the sending domain in the provider first. After deployment the application queues customer emails when an order is created and when its status changes, and optionally emails the administrator on receipt. When mail is unconfigured, in-app notifications and checkout still work. Only new events after configuration are queued; existing orders are not emailed automatically. An order and its email jobs are committed together. A worker retries temporary provider failures with an idempotency key, never includes the shipping address, phone or payment screenshot in email, and marks jobs accepted or failed. Provider acceptance is not proof of inbox delivery. Render free-tier sleep can delay queued emails until the app wakes. The app does not create a courier shipment or track the provider automatically.
 
 The email queue test uses a fake provider and local MongoDB. No live customer emails are sent by tests.
+
+## Final improvements: operations and post-delivery care
+
+- Transactional emails now include mobile-friendly emerald, ivory and gold HTML,
+  with plain-text fallback. Existing queued messages preserve their original body
+  and provider idempotency key. No credentials are stored in this repository.
+- Analytics: `/admin/analytics` supports 7, 30, 90, 365 days or all time, grouped by
+  order placement date in Pakistan time. Net recorded revenue includes delivered
+  orders whose COD collection or EasyPaisa verification is explicitly recorded,
+  minus completed post-delivery merchandise refunds. Outstanding and legacy
+  unverified deliveries are shown separately. This is order-cohort analytics,
+  not a cash-flow or bank statement. Best sellers rank gross delivered units.
+- Returns: customers can request a refund or exchange for selected quantities
+  through My Orders within seven days of the actual recorded Delivered event.
+  One online request per order; support handles additional or legacy cases.
+  Admins review via `/admin/returns`, approve, record inspected receipt, reject
+  with a reason, or record the completed offline refund/exchange. Refund amounts
+  cannot exceed selected merchandise value or paid order total, and need recorded
+  payment. Optional stock restoration is transactional and applies once.
+  Replacement booking/stock adjustment and EasyPaisa refund transfers remain
+  manual. No bank details are collected by the site.
+- Leopards: orders shipped with Leopards Courier display a link to the official
+  tracking portal to enter the consignment number. The dispatch workflow remains
+  manual. Automated API polling is deliberately not activated until the merchant
+  supplies the official endpoint, status schema and authentication documentation.
+  Do not send real parcel data or credentials to unofficial APIs.
+
+### Enable production email delivery later
+
+1. Register a domain that the store owns. Open Resend Domains and add a sending
+   domain (a sending subdomain is preferable). Copy the DNS records shown by
+   Resend into that domain's DNS provider. Wait until Resend shows Verified.
+2. In Render's ecommerce service Environment, retain `RESEND_API_KEY` and
+   `ADMIN_ORDER_EMAIL`; set `ORDER_EMAIL_FROM` to a sender on the verified domain,
+   for example `Al-Rehan Garments <orders@notifications.example.com>` (replace the
+   example domain). Use a sending-only API key if available.
+3. Save and deploy. Test a designated test order to a second email address
+   that is not the registered Resend login. Confirm delivery and status emails.
+4. The current `onboarding@resend.dev` sender is for testing with the registered
+   account email only. Keep it until the domain is verified. Never paste API keys
+   into chat or commit to GitHub.
+
+### Leopards merchant integration handover
+
+Register/sign in at https://ecom.leopardscourier.com/ and obtain the merchant
+tracking-status API specification, sandbox credentials (if offered), status
+definitions and rate limits. Share a redacted copy of the documentation only.
+API secrets must be entered directly into Render after the contract is verified.
+The future integration must keep carrier delivery separate from COD reconciliation,
+use bounded polling or authenticated webhooks, and never log customer data or keys.

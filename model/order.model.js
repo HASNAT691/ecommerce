@@ -56,6 +56,23 @@ const orderSchema = new mongoose.Schema({
         trackingNumber: { type: String, maxlength: 100 },
         shippedAt: Date
     },
+    returnRequest: {
+        type: { type: String, enum: ["Refund","Exchange"] },
+        reason: { type: String, maxlength: 1000 },
+        lines: [{ itemId: { type: mongoose.Schema.Types.ObjectId, required: true }, quantity: { type: Number, required: true, min: 1 } }],
+        status: { type: String, enum: ["Requested","Approved","Received","Refunded","Rejected","Exchanged"] },
+        requestedAt: Date,
+        resolvedAt: Date,
+        refundAmount: { type: Number, min: 0 },
+        resolutionReference: { type: String, maxlength: 500, select: false },
+        restockedAt: Date,
+        history: [{
+            status: { type: String, required: true },
+            at: Date,
+            adminId: { type: mongoose.Schema.Types.ObjectId, select: false },
+            note: { type: String, maxlength: 500 }
+        }]
+    },
     paymentVerifiedAt: Date,
     paymentCollectedAt: Date,
     history: [{
@@ -78,5 +95,7 @@ orderSchema.index({ userId: 1, orderDate: -1 });
 orderSchema.index({ status: 1 });
 orderSchema.index({ status: 1, orderDate: -1 });
 orderSchema.index({ orderDate: -1 });
+orderSchema.index({ 'returnRequest.status': 1, 'returnRequest.requestedAt': -1 });
 
 module.exports = mongoose.model('Order', orderSchema);
+

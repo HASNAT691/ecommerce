@@ -388,3 +388,55 @@ test("admin order fulfillment, invoice ownership, alerts and customer tracking",
   assert.equal((await buyer("/api/orders/" + order._id)).json.order.paymentState, "Collected");
   assert.equal((await staff(url + "/update-status", { status: "Cancelled" })).status, 409);
 });
+
+test("returns require owner authorization, enforce eligibility and record refunds only after inspection", async () => {
+  const buyer = await customer();
+  const staff = client();
+  await staff("/admin/login", {username:admin.username,password});
+  const order = orders.find(o=>o.status==="Delivered" && o.paymentMethod==="COD");
+  assert.ok(order);
+  const own = "/orders/"+order._id+"/return";
+  const manage = "/admin/orders/"+order._id+"/return";
+  const item = order.items[0];
+  const data = {type:"Refund",reason:"The garment is not the correct size.",condition:"yes",quantities:{[item._id]:1}};
+  checkPage(await buyer(own));
+  assert.equal((await buyer("/orders/000000000000000000000001/return")).status,404);
+  assert.equal((await client()(own,data)).status,401);
+  assert.equal((await buyer(own,data,{skipToken:true})).status,403);
+  assert.equal((await buyer(own,{...data,quantities:{[item._id]:item.quantity+1}})).status,400);
+  const pending=orders.find(o=>o.status!=="Delivered"); assert.ok(pending);
+  assert.equal((await buyer("/orders/"+pending._id+"/return",data)).status,409);
+  assert.equal((await buyer(own,data)).status,303);
+  assert.equal((await buyer(own,data)).status,409);
+  checkPage(await buyer(own));
+  assert.match((await buyer(own)).text,/Requested/);
+  assert.equal((await buyer(manage,{status:"Approved",expectedStatus:"Requested"})).status,401);
+  checkPage(await staff("/admin/returns"));
+  assert.match((await staff("/admin/returns?status=Requested")).text,new RegExp(order.readableOrderId));
+  checkPage(await staff(manage));
+  assert.equal((await staff(manage,{status:"Refunded",expectedStatus:"Requested"})).status,409);
+  assert.equal((await staff(manage,{status:"Approved",expectedStatus:"Requested"})).status,303);
+  assert.equal((await staff(manage,{status:"Received",expectedStatus:"Approved"})).status,303);
+  const stock=product.inStock;
+  const refund={status:"Refunded",expectedStatus:"Received",amount:String(item.price),note:"TEST-REFERENCE",completed:"yes",restock:"yes"};
+  assert.equal((await staff(manage,{...refund,amount:String(item.price+1)})).status,400);
+  assert.equal((await staff(manage,{...refund,completed:"no"})).status,400);
+  assert.equal((await staff(manage,refund)).status,303);
+  assert.equal(product.inStock,stock+1);
+  assert.equal((await staff(manage,refund)).status,409);
+  assert.equal(product.inStock,stock+1);
+  assert.match((await buyer(own)).text,/Refund recorded/);
+  assert.doesNotMatch((await buyer(own)).text,/TEST-REFERENCE/);
+  checkPage(await staff(manage));
+  checkPage(await staff("/admin/orders/"+order._id));
+  assert.equal((await buyer("/admin/api/analytics")).status,401);
+  checkPage(await staff("/admin/analytics?range=7"));
+  const stats=(await staff("/admin/api/analytics?range=7")).json;
+  assert.equal(stats.trend.length,7);
+  assert.equal(stats.netRevenue,order.total-item.price);
+  assert.equal(stats.counts.Delivered,1);
+  assert.equal(stats.refunds,item.price);
+});
+
+
+
